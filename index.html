@@ -1,0 +1,734 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Birinci Şahıs Oda</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #0b0f16; color: #f7f3ea; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    #app, #app canvas { width: 100%; height: 100%; display: block; }
+    #hud { position: fixed; top: 20px; left: 20px; z-index: 4; pointer-events: none; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.65); }
+    #hud strong { display: block; font-size: 15px; letter-spacing: 0.02em; }
+    #hud span { display: block; margin-top: 6px; color: rgba(255, 255, 255, 0.72); font-size: 12px; }
+    #crosshair { position: fixed; left: 50%; top: 50%; z-index: 5; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border: 1px solid rgba(255, 255, 255, 0.85); border-radius: 50%; box-shadow: 0 0 8px rgba(0, 0, 0, 0.5); pointer-events: none; transition: transform 120ms ease, border-color 120ms ease; }
+    #crosshair.active { transform: scale(1.65); border-color: #ffd166; }
+    #prompt, #toast { position: fixed; left: 50%; z-index: 5; transform: translateX(-50%); padding: 9px 14px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 999px; background: rgba(8, 12, 18, 0.72); backdrop-filter: blur(10px); font-size: 13px; opacity: 0; transition: opacity 160ms ease; pointer-events: none; white-space: nowrap; }
+    #prompt { bottom: 34px; }
+    #toast { bottom: 82px; color: #ffe3a3; }
+    #prompt.visible, #toast.visible { opacity: 1; }
+    #overlay { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 24px; background: radial-gradient(circle at 50% 20%, rgba(63, 78, 99, 0.5), rgba(5, 8, 13, 0.9)); backdrop-filter: blur(12px); transition: opacity 220ms ease; }
+    #overlay.hidden { opacity: 0; pointer-events: none; }
+    .panel { width: min(560px, 100%); padding: 34px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 24px; background: linear-gradient(145deg, rgba(28, 35, 47, 0.94), rgba(12, 17, 25, 0.96)); box-shadow: 0 30px 90px rgba(0, 0, 0, 0.45); }
+    .eyebrow { margin: 0 0 10px; color: #ffd166; font-size: 11px; font-weight: 700; letter-spacing: 0.18em; }
+    h1 { margin: 0; font-size: clamp(30px, 6vw, 46px); line-height: 1.05; }
+    .description { margin: 16px 0 22px; color: rgba(255, 255, 255, 0.72); line-height: 1.6; }
+    .controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 24px; }
+    .control { padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); color: rgba(255, 255, 255, 0.78); font-size: 12px; }
+    .control b { display: inline-block; min-width: 58px; color: #fff; }
+    button { width: 100%; padding: 14px 18px; border: 0; border-radius: 14px; background: #ffd166; color: #171207; font: inherit; font-weight: 800; cursor: pointer; transition: transform 120ms ease, background 120ms ease; }
+    button:hover { transform: translateY(-1px); background: #ffdf8a; }
+    button:focus-visible { outline: 3px solid rgba(255, 209, 102, 0.45); outline-offset: 3px; }
+    @media (max-width: 520px) { .panel { padding: 24px; } .controls { grid-template-columns: 1fr; } #hud span { max-width: 230px; line-height: 1.5; } }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <div id="hud"><strong>Birinci Şahıs Oda</strong><span>WASD hareket · Fare bakış · E etkileşim · Esc fareyi bırak</span></div>
+  <div id="crosshair"></div>
+  <div id="toast"></div>
+  <div id="prompt"></div>
+  <div id="overlay">
+    <div class="panel">
+      <p class="eyebrow">TEK ODA · İLK AŞAMA</p>
+      <h1>Birinci Şahıs Oda</h1>
+      <p class="description">Odadayız. Dolaşabilir, sandalyeye oturabilir, lambayı ve radyoyu açabilir, masadaki küçük nesneleri alıp bırakabilirsin.</p>
+      <div class="controls">
+        <div class="control"><b>WASD</b> Hareket</div>
+        <div class="control"><b>Fare</b> Bakış</div>
+        <div class="control"><b>E</b> Etkileşim</div>
+        <div class="control"><b>Shift</b> Hızlı yürüyüş</div>
+      </div>
+      <button id="start" type="button">Odaya gir</button>
+    </div>
+  </div>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module">
+    import * as THREE from 'three';
+    import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+    const container = document.getElementById('app');
+    const overlay = document.getElementById('overlay');
+    const startButton = document.getElementById('start');
+    const promptElement = document.getElementById('prompt');
+    const toastElement = document.getElementById('toast');
+    const crosshair = document.getElementById('crosshair');
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b0f16);
+    scene.fog = new THREE.Fog(0x0b0f16, 12, 24);
+
+    const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.05, 60);
+    camera.rotation.order = 'YXZ';
+    camera.position.set(0, 1.65, 2.15);
+    scene.add(camera);
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+    pmrem.dispose();
+
+    function seededRandom(seed) {
+      return () => {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+    }
+
+    function makeTexture(width, height, draw) {
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext('2d');
+      draw(context, width, height);
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      return texture;
+    }
+
+    const random = seededRandom(42);
+    const woodTexture = makeTexture(512, 512, (context, width, height) => {
+      context.fillStyle = '#5b3b26';
+      context.fillRect(0, 0, width, height);
+      const plankHeight = 64;
+      for (let y = 0; y < height; y += plankHeight) {
+        const lightness = 27 + random() * 10;
+        context.fillStyle = `hsl(27 38% ${lightness}%)`;
+        context.fillRect(0, y + 1, width, plankHeight - 3);
+        for (let i = 0; i < 24; i += 1) {
+          context.strokeStyle = `rgba(35, 20, 12, ${0.05 + random() * 0.12})`;
+          context.beginPath();
+          const lineY = y + random() * plankHeight;
+          context.moveTo(0, lineY);
+          context.bezierCurveTo(width * 0.3, lineY + random() * 8, width * 0.7, lineY - random() * 8, width, lineY + random() * 4);
+          context.stroke();
+        }
+        context.fillStyle = 'rgba(20, 12, 8, 0.35)';
+        context.fillRect(0, y + plankHeight - 2, width, 2);
+        const seam = random() * width;
+        context.fillRect(seam, y, 2, plankHeight);
+      }
+    });
+    woodTexture.wrapS = THREE.RepeatWrapping;
+    woodTexture.wrapT = THREE.RepeatWrapping;
+    woodTexture.repeat.set(4, 3);
+
+    const rugTexture = makeTexture(512, 512, (context, width, height) => {
+      context.fillStyle = '#233b4d';
+      context.fillRect(0, 0, width, height);
+      context.strokeStyle = '#c59a52';
+      context.lineWidth = 18;
+      context.strokeRect(24, 24, width - 48, height - 48);
+      context.strokeStyle = 'rgba(238, 214, 165, 0.55)';
+      context.lineWidth = 4;
+      context.strokeRect(48, 48, width - 96, height - 96);
+      for (let x = 96; x < width - 64; x += 80) {
+        for (let y = 96; y < height - 64; y += 80) {
+          context.save();
+          context.translate(x, y);
+          context.rotate(Math.PI / 4);
+          context.strokeStyle = 'rgba(238, 214, 165, 0.32)';
+          context.strokeRect(-18, -18, 36, 36);
+          context.restore();
+        }
+      }
+    });
+
+    const skyTexture = makeTexture(512, 256, (context, width, height) => {
+      const gradient = context.createLinearGradient(0, 0, 0, height);
+      gradient.addColorStop(0, '#6f9fc9');
+      gradient.addColorStop(0.55, '#f2b38a');
+      gradient.addColorStop(1, '#f8d9a0');
+      context.fillStyle = gradient;
+      context.fillRect(0, 0, width, height);
+      context.fillStyle = 'rgba(255, 244, 214, 0.85)';
+      context.beginPath();
+      context.arc(width * 0.72, height * 0.42, 34, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = 'rgba(255, 255, 255, 0.22)';
+      for (let i = 0; i < 9; i += 1) {
+        context.beginPath();
+        context.ellipse(random() * width, 40 + random() * 100, 40 + random() * 50, 10 + random() * 14, 0, 0, Math.PI * 2);
+        context.fill();
+      }
+    });
+
+    const paintingTexture = makeTexture(512, 384, (context, width, height) => {
+      const gradient = context.createLinearGradient(0, 0, width, height);
+      gradient.addColorStop(0, '#182b3a');
+      gradient.addColorStop(0.5, '#8b5e55');
+      gradient.addColorStop(1, '#e0a56f');
+      context.fillStyle = gradient;
+      context.fillRect(0, 0, width, height);
+      context.fillStyle = 'rgba(255, 224, 170, 0.85)';
+      context.beginPath();
+      context.arc(width * 0.7, height * 0.32, 54, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = '#26343a';
+      context.beginPath();
+      context.moveTo(0, height);
+      context.lineTo(width * 0.28, height * 0.52);
+      context.lineTo(width * 0.48, height * 0.78);
+      context.lineTo(width * 0.7, height * 0.44);
+      context.lineTo(width, height * 0.72);
+      context.lineTo(width, height);
+      context.closePath();
+      context.fill();
+    });
+
+    const wallMaterial = new THREE.MeshStandardMaterial({ color: 0xb9b0a2, roughness: 0.94 });
+    const ceilingMaterial = new THREE.MeshStandardMaterial({ color: 0xd8d2c8, roughness: 0.96 });
+    const floorMaterial = new THREE.MeshStandardMaterial({ map: woodTexture, roughness: 0.52, metalness: 0.04 });
+    const woodMaterial = new THREE.MeshStandardMaterial({ color: 0x6b4429, roughness: 0.42, metalness: 0.04 });
+    const darkWoodMaterial = new THREE.MeshStandardMaterial({ color: 0x352218, roughness: 0.5 });
+    const metalMaterial = new THREE.MeshStandardMaterial({ color: 0x9aa1a8, roughness: 0.24, metalness: 0.88 });
+    const fabricMaterial = new THREE.MeshStandardMaterial({ color: 0x52677a, roughness: 0.92 });
+    const rugMaterial = new THREE.MeshStandardMaterial({ map: rugTexture, roughness: 0.98 });
+    const blackMaterial = new THREE.MeshStandardMaterial({ color: 0x15191f, roughness: 0.36, metalness: 0.25 });
+
+    function box(width, height, depth, material, x = 0, y = 0, z = 0, radius = 0) {
+      const safeRadius = Math.min(radius, width / 2, height / 2, depth / 2);
+      const geometry = safeRadius > 0
+        ? new RoundedBoxGeometry(width, height, depth, 3, safeRadius)
+        : new THREE.BoxGeometry(width, height, depth);
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      return mesh;
+    }
+
+    function cylinder(radiusTop, radiusBottom, height, material, x = 0, y = 0, z = 0, segments = 32, openEnded = false) {
+      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radiusTop, radiusBottom, height, segments, 1, openEnded), material);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      return mesh;
+    }
+
+    function sphere(radius, material, x = 0, y = 0, z = 0) {
+      const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 24, 16), material);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      return mesh;
+    }
+
+    const room = new THREE.Group();
+    scene.add(room);
+    room.add(box(8, 0.1, 6, floorMaterial, 0, -0.05, 0));
+    room.add(box(8, 0.1, 6, ceilingMaterial, 0, 3.25, 0));
+    room.add(box(0.1, 3.2, 6, wallMaterial, -4, 1.6, 0));
+    room.add(box(0.1, 3.2, 6, wallMaterial, 4, 1.6, 0));
+    room.add(box(8, 3.2, 0.1, wallMaterial, 0, 1.6, 3));
+    room.add(box(4.7, 3.2, 0.1, wallMaterial, -1.65, 1.6, -3));
+    room.add(box(1.1, 3.2, 0.1, wallMaterial, 3.45, 1.6, -3));
+    room.add(box(2.2, 1.1, 0.1, wallMaterial, 1.8, 0.55, -3));
+    room.add(box(2.2, 0.7, 0.1, wallMaterial, 1.8, 2.85, -3));
+
+    room.add(box(8, 0.12, 0.06, darkWoodMaterial, 0, 0.06, -2.93));
+    room.add(box(8, 0.12, 0.06, darkWoodMaterial, 0, 0.06, 2.93));
+    room.add(box(0.06, 0.12, 6, darkWoodMaterial, -3.93, 0.06, 0));
+    room.add(box(0.06, 0.12, 6, darkWoodMaterial, 3.93, 0.06, 0));
+    room.add(box(4.6, 0.025, 3.2, rugMaterial, 0, 0.014, 0.35));
+
+    const sky = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.3), new THREE.MeshBasicMaterial({ map: skyTexture }));
+    sky.position.set(1.8, 1.8, -3.16);
+    room.add(sky);
+
+    const windowGroup = new THREE.Group();
+    windowGroup.position.set(1.8, 1.8, -2.9);
+    windowGroup.add(box(0.08, 1.5, 0.08, darkWoodMaterial, -1.1, 0, 0));
+    windowGroup.add(box(0.08, 1.5, 0.08, darkWoodMaterial, 1.1, 0, 0));
+    windowGroup.add(box(2.28, 0.08, 0.08, darkWoodMaterial, 0, -0.71, 0));
+    windowGroup.add(box(2.28, 0.08, 0.08, darkWoodMaterial, 0, 0.71, 0));
+    windowGroup.add(box(0.05, 1.4, 0.06, darkWoodMaterial, 0, 0, 0));
+    windowGroup.add(box(2.2, 0.05, 0.06, darkWoodMaterial, 0, 0, 0));
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.3), new THREE.MeshBasicMaterial({ color: 0xbfe3ff, transparent: true, opacity: 0.12, side: THREE.DoubleSide }));
+    glass.position.z = 0.03;
+    windowGroup.add(glass);
+    room.add(windowGroup);
+
+    const curtainMaterial = new THREE.MeshStandardMaterial({ color: 0x7c4b3e, roughness: 0.96, side: THREE.DoubleSide });
+    const curtainLeft = box(0.38, 1.85, 0.08, curtainMaterial, 0.48, 1.72, -2.72, 0.03);
+    const curtainRight = box(0.38, 1.85, 0.08, curtainMaterial, 3.12, 1.72, -2.72, 0.03);
+    curtainLeft.rotation.z = -0.04;
+    curtainRight.rotation.z = 0.04;
+    room.add(curtainLeft, curtainRight);
+    const curtainRod = cylinder(0.025, 0.025, 3.1, metalMaterial, 1.8, 2.72, -2.72);
+    curtainRod.rotation.z = Math.PI / 2;
+    room.add(curtainRod);
+
+    const door = new THREE.Group();
+    door.position.set(-2.5, 0, 2.9);
+    door.add(box(1.12, 2.24, 0.09, darkWoodMaterial, 0, 1.12, 0, 0.02));
+    door.add(box(0.08, 2.36, 0.12, woodMaterial, -0.62, 1.18, -0.02));
+    door.add(box(0.08, 2.36, 0.12, woodMaterial, 0.62, 1.18, -0.02));
+    door.add(box(1.32, 0.08, 0.12, woodMaterial, 0, 2.34, -0.02));
+    door.add(sphere(0.055, metalMaterial, 0.4, 1.08, -0.09));
+    room.add(door);
+
+    const painting = new THREE.Group();
+    painting.position.set(1.2, 1.8, 2.91);
+    painting.rotation.y = Math.PI;
+    painting.add(box(1.55, 1.15, 0.06, darkWoodMaterial, 0, 0, 0));
+    const paintingCanvas = new THREE.Mesh(new THREE.PlaneGeometry(1.38, 0.98), new THREE.MeshStandardMaterial({ map: paintingTexture, roughness: 0.8 }));
+    paintingCanvas.position.z = 0.04;
+    painting.add(paintingCanvas);
+    room.add(painting);
+
+    const desk = new THREE.Group();
+    desk.position.set(-2.4, 0, -2.35);
+    desk.add(box(2.4, 0.08, 0.9, woodMaterial, 0, 0.78, 0, 0.025));
+    desk.add(box(0.08, 0.78, 0.08, darkWoodMaterial, -1.05, 0.39, -0.35));
+    desk.add(box(0.08, 0.78, 0.08, darkWoodMaterial, 1.05, 0.39, -0.35));
+    desk.add(box(0.08, 0.78, 0.08, darkWoodMaterial, -1.05, 0.39, 0.35));
+    desk.add(box(0.08, 0.78, 0.08, darkWoodMaterial, 1.05, 0.39, 0.35));
+    desk.add(box(0.72, 0.18, 0.76, darkWoodMaterial, 0.62, 0.64, 0, 0.02));
+    desk.add(box(0.18, 0.025, 0.03, metalMaterial, 0.62, 0.64, 0.39));
+    room.add(desk);
+
+    const chair = new THREE.Group();
+    chair.position.set(-2.4, 0, -1.25);
+    chair.add(box(0.68, 0.09, 0.68, fabricMaterial, 0, 0.49, 0, 0.035));
+    chair.add(box(0.68, 0.78, 0.09, fabricMaterial, 0, 0.91, 0.29, 0.035));
+    chair.add(box(0.08, 0.48, 0.08, darkWoodMaterial, -0.27, 0.24, -0.27));
+    chair.add(box(0.08, 0.48, 0.08, darkWoodMaterial, 0.27, 0.24, -0.27));
+    chair.add(box(0.08, 0.48, 0.08, darkWoodMaterial, -0.27, 0.24, 0.27));
+    chair.add(box(0.08, 0.48, 0.08, darkWoodMaterial, 0.27, 0.24, 0.27));
+    chair.add(box(0.08, 0.08, 0.62, darkWoodMaterial, -0.38, 0.68, 0));
+    chair.add(box(0.08, 0.08, 0.62, darkWoodMaterial, 0.38, 0.68, 0));
+    room.add(chair);
+
+    const bookshelf = new THREE.Group();
+    bookshelf.position.set(3.72, 0, -1.2);
+    bookshelf.add(box(0.06, 2.2, 2, darkWoodMaterial, 0.2, 1.1, 0));
+    bookshelf.add(box(0.45, 2.2, 0.08, woodMaterial, 0, 1.1, -1));
+    bookshelf.add(box(0.45, 2.2, 0.08, woodMaterial, 0, 1.1, 1));
+    [0.08, 0.62, 1.16, 1.7, 2.18].forEach((y) => bookshelf.add(box(0.45, 0.05, 2, woodMaterial, 0, y, 0)));
+    const bookColors = [0x7f3f3f, 0x304f6d, 0x6b6338, 0x4d3b63, 0x2f6257, 0x8a5a35];
+    [0.14, 0.68, 1.22, 1.76].forEach((y, shelfIndex) => {
+      for (let i = 0; i < 8; i += 1) {
+        const material = new THREE.MeshStandardMaterial({ color: bookColors[(i + shelfIndex) % bookColors.length], roughness: 0.72 });
+        const height = 0.28 + random() * 0.14;
+        bookshelf.add(box(0.25, height, 0.12, material, -0.04, y + height / 2, -0.82 + i * 0.22, 0.008));
+      }
+    });
+    room.add(bookshelf);
+
+    const plant = new THREE.Group();
+    plant.position.set(3.1, 0, 2.1);
+    const terracottaMaterial = new THREE.MeshStandardMaterial({ color: 0xa65f43, roughness: 0.82 });
+    const leafMaterial = new THREE.MeshStandardMaterial({ color: 0x2f6b45, roughness: 0.72, side: THREE.DoubleSide });
+    plant.add(cylinder(0.28, 0.22, 0.45, terracottaMaterial, 0, 0.225, 0));
+    plant.add(cylinder(0.24, 0.24, 0.02, new THREE.MeshStandardMaterial({ color: 0x2b1d15, roughness: 1 }), 0, 0.45, 0));
+    for (let i = 0; i < 9; i += 1) {
+      const angle = (i / 9) * Math.PI * 2;
+      const stem = cylinder(0.012, 0.018, 0.65 + random() * 0.35, leafMaterial, Math.cos(angle) * 0.08, 0.78, Math.sin(angle) * 0.08, 12);
+      stem.rotation.z = Math.cos(angle) * 0.28;
+      stem.rotation.x = Math.sin(angle) * 0.28;
+      plant.add(stem);
+      const leaf = sphere(0.2, leafMaterial, Math.cos(angle) * (0.18 + random() * 0.18), 0.85 + random() * 0.45, Math.sin(angle) * (0.18 + random() * 0.18));
+      leaf.scale.set(0.55, 1.35, 0.28);
+      leaf.rotation.set(random(), angle, random());
+      plant.add(leaf);
+    }
+    room.add(plant);
+
+    const ceilingLightGroup = new THREE.Group();
+    ceilingLightGroup.position.set(0, 3.02, 0);
+    ceilingLightGroup.add(cylinder(0.34, 0.34, 0.08, metalMaterial, 0, 0.14, 0));
+    const ceilingBulbMaterial = new THREE.MeshStandardMaterial({ color: 0xfff1cf, emissive: 0xffd59a, emissiveIntensity: 2.2, roughness: 0.25 });
+    ceilingLightGroup.add(sphere(0.2, ceilingBulbMaterial, 0, 0, 0));
+    room.add(ceilingLightGroup);
+    const ceilingLight = new THREE.PointLight(0xffd7a0, 18, 9, 2);
+    ceilingLight.position.set(0, 2.75, 0);
+    ceilingLight.castShadow = true;
+    ceilingLight.shadow.mapSize.set(1024, 1024);
+    scene.add(ceilingLight);
+
+    const hemisphere = new THREE.HemisphereLight(0xcfe4ff, 0x4a3428, 0.55);
+    scene.add(hemisphere);
+    const sun = new THREE.DirectionalLight(0xffd2a1, 2.4);
+    sun.position.set(3.5, 5.5, -6);
+    sun.target.position.set(-0.5, 0, 0.5);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.left = -6;
+    sun.shadow.camera.right = 6;
+    sun.shadow.camera.top = 6;
+    sun.shadow.camera.bottom = -6;
+    sun.shadow.camera.near = 0.5;
+    sun.shadow.camera.far = 18;
+    sun.shadow.bias = -0.0003;
+    sun.shadow.camera.updateProjectionMatrix();
+    scene.add(sun, sun.target);
+
+    const lamp = new THREE.Group();
+    lamp.position.set(-0.85, 0.82, -0.1);
+    const lampShadeMaterial = new THREE.MeshStandardMaterial({ color: 0x314b45, roughness: 0.7, side: THREE.DoubleSide });
+    const bulbMaterial = new THREE.MeshStandardMaterial({ color: 0xfff0c2, emissive: 0xffc56e, emissiveIntensity: 2.5, roughness: 0.2 });
+    lamp.add(cylinder(0.16, 0.18, 0.05, metalMaterial, 0, 0.025, 0));
+    lamp.add(cylinder(0.025, 0.025, 0.45, metalMaterial, 0, 0.25, 0));
+    lamp.add(new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.3, 0.28, 32, 1, true), lampShadeMaterial));
+    lamp.children[lamp.children.length - 1].position.y = 0.52;
+    lamp.children[lamp.children.length - 1].castShadow = true;
+    lamp.add(sphere(0.07, bulbMaterial, 0, 0.43, 0));
+    desk.add(lamp);
+    const lampLight = new THREE.PointLight(0xffc177, 12, 4.5, 2);
+    lampLight.position.set(0, 0.42, 0);
+    lamp.add(lampLight);
+
+    const book = new THREE.Group();
+    book.position.set(0.1, 0.83, 0.08);
+    book.rotation.y = -0.18;
+    const pagesMaterial = new THREE.MeshStandardMaterial({ color: 0xe7dcc4, roughness: 0.9 });
+    const coverMaterial = new THREE.MeshStandardMaterial({ color: 0x7b2f3a, roughness: 0.55 });
+    book.add(box(0.42, 0.05, 0.3, pagesMaterial, 0, 0.025, 0, 0.008));
+    book.add(box(0.44, 0.018, 0.32, coverMaterial, 0, 0.005, 0, 0.006));
+    const coverPivot = new THREE.Group();
+    coverPivot.position.set(0, 0.06, 0.15);
+    coverPivot.add(box(0.44, 0.018, 0.32, coverMaterial, 0, 0, -0.16, 0.006));
+    book.add(coverPivot);
+    desk.add(book);
+
+    const mug = new THREE.Group();
+    mug.position.set(0.78, 0.82, 0.12);
+    const ceramicMaterial = new THREE.MeshStandardMaterial({ color: 0xd9d2c4, roughness: 0.28, metalness: 0.05 });
+    mug.add(cylinder(0.09, 0.08, 0.18, ceramicMaterial, 0, 0.09, 0));
+    const coffeeMaterial = new THREE.MeshStandardMaterial({ color: 0x2b160e, roughness: 0.25 });
+    mug.add(cylinder(0.075, 0.075, 0.008, coffeeMaterial, 0, 0.181, 0));
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.016, 12, 24, Math.PI), ceramicMaterial);
+    handle.position.set(0.09, 0.1, 0);
+    handle.rotation.z = -Math.PI / 2;
+    handle.castShadow = true;
+    mug.add(handle);
+    desk.add(mug);
+
+    const keys = new THREE.Group();
+    keys.position.set(-0.25, 0.83, 0.25);
+    const keyRing = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.009, 10, 24), metalMaterial);
+    keyRing.rotation.x = Math.PI / 2;
+    keyRing.position.y = 0.012;
+    keyRing.castShadow = true;
+    keys.add(keyRing);
+    keys.add(box(0.11, 0.012, 0.025, metalMaterial, 0.08, 0.012, 0));
+    keys.add(box(0.025, 0.012, 0.05, metalMaterial, 0.12, 0.012, 0.02));
+    desk.add(keys);
+
+    const remote = new THREE.Group();
+    remote.position.set(0.45, 0.82, -0.25);
+    remote.rotation.y = 0.25;
+    remote.add(box(0.09, 0.035, 0.24, blackMaterial, 0, 0.018, 0, 0.012));
+    for (let i = 0; i < 4; i += 1) {
+      remote.add(cylinder(0.012, 0.012, 0.008, i === 0 ? new THREE.MeshStandardMaterial({ color: 0xa33b3b, roughness: 0.4 }) : metalMaterial, 0, 0.039, -0.07 + i * 0.045, 12));
+    }
+    desk.add(remote);
+
+    const radio = new THREE.Group();
+    radio.position.set(-0.05, 1.19, 0.45);
+    radio.add(box(0.28, 0.18, 0.42, blackMaterial, 0, 0.09, 0, 0.025));
+    const radioDisplayMaterial = new THREE.MeshStandardMaterial({ color: 0x25352d, emissive: 0x5dff9a, emissiveIntensity: 0, roughness: 0.35 });
+    radio.add(box(0.012, 0.07, 0.18, radioDisplayMaterial, -0.145, 0.11, -0.06));
+    for (let i = 0; i < 3; i += 1) {
+      const button = cylinder(0.018, 0.018, 0.012, metalMaterial, -0.15, 0.06, 0.08 + i * 0.055, 16);
+      button.rotation.z = Math.PI / 2;
+      radio.add(button);
+    }
+    const antenna = cylinder(0.006, 0.006, 0.42, metalMaterial, 0.06, 0.36, 0.14, 12);
+    antenna.rotation.z = -0.35;
+    radio.add(antenna);
+    bookshelf.add(radio);
+
+    const lightSwitch = new THREE.Group();
+    lightSwitch.position.set(-1.65, 1.25, 2.91);
+    lightSwitch.rotation.y = Math.PI;
+    lightSwitch.add(box(0.12, 0.18, 0.025, new THREE.MeshStandardMaterial({ color: 0xe4ded2, roughness: 0.5 }), 0, 0, 0, 0.01));
+    lightSwitch.add(box(0.045, 0.07, 0.035, blackMaterial, 0, 0, 0.025, 0.008));
+    room.add(lightSwitch);
+
+    let lampOn = true;
+    let ceilingOn = true;
+    let radioOn = false;
+    let bookOpen = false;
+    let sitting = false;
+    let carried = null;
+    let locked = false;
+    let yaw = 0;
+    let pitch = -0.04;
+    let bob = 0;
+    let hoveredRoot = null;
+    let hoverBox = null;
+    let toastTimer = null;
+    const playerPosition = new THREE.Vector3(0, 0, 2.15);
+    const savedPosition = new THREE.Vector3();
+    let savedYaw = 0;
+    let savedPitch = 0;
+    const keysDown = {};
+    const interactiveMeshes = [];
+    const raycaster = new THREE.Raycaster();
+    raycaster.far = 2.4;
+    const screenCenter = new THREE.Vector2(0, 0);
+    const obstacles = [
+      { minX: -3.65, maxX: -1.15, minZ: -2.85, maxZ: -1.85 },
+      { minX: 3.35, maxX: 4, minZ: -2.3, maxZ: -0.1 },
+      { minX: -2.85, maxX: -1.95, minZ: -1.65, maxZ: -0.85 },
+      { minX: 2.7, maxX: 3.5, minZ: 1.7, maxZ: 2.5 }
+    ];
+
+    function showToast(message) {
+      toastElement.textContent = message;
+      toastElement.classList.add('visible');
+      window.clearTimeout(toastTimer);
+      toastTimer = window.setTimeout(() => toastElement.classList.remove('visible'), 2200);
+    }
+
+    function registerInteractive(root, data) {
+      root.userData.interaction = data;
+      root.traverse((child) => {
+        if (child.isMesh) {
+          child.userData.interactionRoot = root;
+          interactiveMeshes.push(child);
+        }
+      });
+    }
+
+    function setHovered(root) {
+      if (hoveredRoot === root) return;
+      hoveredRoot = root;
+      if (hoverBox) {
+        scene.remove(hoverBox);
+        hoverBox.geometry.dispose();
+        hoverBox.material.dispose();
+        hoverBox = null;
+      }
+      if (root) {
+        hoverBox = new THREE.BoxHelper(root, 0xffd166);
+        hoverBox.material.depthTest = false;
+        hoverBox.material.transparent = true;
+        hoverBox.material.opacity = 0.85;
+        scene.add(hoverBox);
+      }
+      crosshair.classList.toggle('active', Boolean(root));
+    }
+
+    function sit() {
+      if (sitting) return;
+      savedPosition.copy(playerPosition);
+      savedYaw = yaw;
+      savedPitch = pitch;
+      sitting = true;
+      playerPosition.set(-2.4, 0, -1.25);
+      yaw = 0;
+      pitch = -0.08;
+      showToast('Oturuyorsunuz. Kalkmak için E tuşuna basın.');
+    }
+
+    function stand() {
+      if (!sitting) return;
+      sitting = false;
+      playerPosition.copy(savedPosition);
+      yaw = savedYaw;
+      pitch = savedPitch;
+      showToast('Ayağa kalktınız.');
+    }
+
+    function toggleCarry(root) {
+      if (carried === root) {
+        dropCarried();
+        return;
+      }
+      if (carried) dropCarried();
+      setHovered(null);
+      carried = root;
+      root.userData.baseScale = root.scale.clone();
+      root.parent.remove(root);
+      camera.add(root);
+      root.position.set(0.32, -0.24, -0.58);
+      root.rotation.set(0.15, 0, 0);
+      root.scale.setScalar(0.85);
+      showToast('Nesne alındı. Bırakmak için E tuşuna basın.');
+    }
+
+    function dropCarried() {
+      if (!carried) return;
+      const root = carried;
+      camera.remove(root);
+      scene.add(root);
+      if (root.userData.baseScale) root.scale.copy(root.userData.baseScale);
+      const direction = new THREE.Vector3();
+      camera.getWorldDirection(direction);
+      const dropPosition = camera.position.clone().add(direction.multiplyScalar(0.75));
+      const overDesk = dropPosition.x > -3.65 && dropPosition.x < -1.15 && dropPosition.z > -2.85 && dropPosition.z < -1.85;
+      root.position.set(dropPosition.x, overDesk ? root.userData.deskY : root.userData.floorY, dropPosition.z);
+      root.rotation.set(0, yaw, 0);
+      carried = null;
+      showToast('Nesne bırakıldı.');
+    }
+
+    registerInteractive(chair, { label: () => sitting ? 'Kalk' : 'Sandalyeye otur', action: () => sitting ? stand() : sit() });
+    registerInteractive(lamp, { label: () => lampOn ? 'Lambayı kapat' : 'Lambayı aç', action: () => {
+      lampOn = !lampOn;
+      lampLight.visible = lampOn;
+      bulbMaterial.emissiveIntensity = lampOn ? 2.5 : 0;
+      showToast(lampOn ? 'Lamba açıldı.' : 'Lamba kapatıldı.');
+    } });
+    registerInteractive(book, { label: () => bookOpen ? 'Kitabı kapat' : 'Kitabı aç', action: () => {
+      bookOpen = !bookOpen;
+      showToast(bookOpen ? 'Kitap açıldı.' : 'Kitap kapatıldı.');
+    } });
+    registerInteractive(mug, { label: () => carried === mug ? 'Kahveyi bırak' : 'Kahveyi al', action: () => toggleCarry(mug) });
+    registerInteractive(keys, { label: () => carried === keys ? 'Anahtarları bırak' : 'Anahtarları al', action: () => toggleCarry(keys) });
+    registerInteractive(remote, { label: () => carried === remote ? 'Kumandayı bırak' : 'Kumandayı al', action: () => toggleCarry(remote) });
+    registerInteractive(radio, { label: () => radioOn ? 'Radyoyu kapat' : 'Radyoyu aç', action: () => {
+      radioOn = !radioOn;
+      radioDisplayMaterial.emissiveIntensity = radioOn ? 2.4 : 0;
+      showToast(radioOn ? 'Radyo açıldı: 98.4 FM' : 'Radyo kapatıldı.');
+    } });
+    registerInteractive(lightSwitch, { label: () => ceilingOn ? 'Tavan ışığını kapat' : 'Tavan ışığını aç', action: () => {
+      ceilingOn = !ceilingOn;
+      ceilingLight.visible = ceilingOn;
+      ceilingBulbMaterial.emissiveIntensity = ceilingOn ? 2.2 : 0;
+      showToast(ceilingOn ? 'Tavan ışığı açıldı.' : 'Tavan ışığı kapatıldı.');
+    } });
+    registerInteractive(door, { label: () => 'Kapıyı dene', action: () => showToast('Kapı şimdilik kilitli.') });
+    mug.userData.floorY = 0.02;
+    mug.userData.deskY = 0.82;
+    keys.userData.floorY = 0.02;
+    keys.userData.deskY = 0.83;
+    remote.userData.floorY = 0.02;
+    remote.userData.deskY = 0.82;
+
+    function collides(x, z) {
+      if (x < -3.65 || x > 3.65 || z < -2.65 || z > 2.65) return true;
+      return obstacles.some((obstacle) => x > obstacle.minX && x < obstacle.maxX && z > obstacle.minZ && z < obstacle.maxZ);
+    }
+
+    function updateMovement(delta) {
+      if (!sitting && locked) {
+        const forwardAmount = (keysDown.KeyW || keysDown.ArrowUp ? 1 : 0) - (keysDown.KeyS || keysDown.ArrowDown ? 1 : 0);
+        const rightAmount = (keysDown.KeyD || keysDown.ArrowRight ? 1 : 0) - (keysDown.KeyA || keysDown.ArrowLeft ? 1 : 0);
+        const moving = forwardAmount !== 0 || rightAmount !== 0;
+        if (moving) {
+          const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+          const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+          const direction = forward.multiplyScalar(forwardAmount).add(right.multiplyScalar(rightAmount)).normalize();
+          const speed = keysDown.ShiftLeft || keysDown.ShiftRight ? 3.6 : 2.35;
+          const distance = speed * delta;
+          const nextX = playerPosition.x + direction.x * distance;
+          const nextZ = playerPosition.z + direction.z * distance;
+          if (!collides(nextX, playerPosition.z)) playerPosition.x = nextX;
+          if (!collides(playerPosition.x, nextZ)) playerPosition.z = nextZ;
+          bob += delta * 11;
+        }
+        const height = 1.65 + (moving ? Math.sin(bob) * 0.018 : 0);
+        camera.position.set(playerPosition.x, height, playerPosition.z);
+      } else if (sitting) {
+        camera.position.set(playerPosition.x, 1.15, playerPosition.z);
+      }
+      camera.rotation.set(pitch, yaw, 0);
+    }
+
+    function updateInteraction() {
+      if (!locked) {
+        setHovered(null);
+        promptElement.classList.remove('visible');
+        return;
+      }
+      scene.updateMatrixWorld();
+      raycaster.setFromCamera(screenCenter, camera);
+      const hits = raycaster.intersectObjects(interactiveMeshes, false);
+      const hit = hits.find((item) => item.object.userData.interactionRoot !== carried);
+      const root = hit ? hit.object.userData.interactionRoot : null;
+      setHovered(root);
+      if (hoverBox) hoverBox.update();
+      let text = '';
+      if (carried) {
+        text = '[E] Nesneyi bırak';
+      } else if (root) {
+        const label = root.userData.interaction.label;
+        text = `[E] ${typeof label === 'function' ? label() : label}`;
+      } else if (sitting) {
+        text = '[E] Kalk';
+      }
+      promptElement.textContent = text;
+      promptElement.classList.toggle('visible', Boolean(text));
+    }
+
+    startButton.addEventListener('click', () => renderer.domElement.requestPointerLock());
+    document.addEventListener('pointerlockchange', () => {
+      locked = document.pointerLockElement === renderer.domElement;
+      overlay.classList.toggle('hidden', locked);
+      if (!locked) {
+        Object.keys(keysDown).forEach((key) => { keysDown[key] = false; });
+        setHovered(null);
+      }
+    });
+    document.addEventListener('mousemove', (event) => {
+      if (!locked) return;
+      yaw -= event.movementX * 0.0021;
+      pitch -= event.movementY * 0.0021;
+      pitch = THREE.MathUtils.clamp(pitch, -1.45, 1.45);
+    });
+    document.addEventListener('keydown', (event) => {
+      keysDown[event.code] = true;
+      if (event.code === 'KeyE' && locked && !event.repeat) {
+        if (carried) {
+          dropCarried();
+        } else if (hoveredRoot) {
+          hoveredRoot.userData.interaction.action();
+        } else if (sitting) {
+          stand();
+        }
+      }
+    });
+    document.addEventListener('keyup', (event) => { keysDown[event.code] = false; });
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const delta = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.elapsedTime;
+      updateMovement(delta);
+      updateInteraction();
+      coverPivot.rotation.x = THREE.MathUtils.lerp(coverPivot.rotation.x, bookOpen ? 1.65 : 0, 1 - Math.exp(-8 * delta));
+      if (lampOn) lampLight.intensity = 12 + Math.sin(elapsed * 3.2) * 0.25;
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
