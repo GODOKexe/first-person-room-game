@@ -1,6 +1,6 @@
 # first-person-room-game
 
-Tarayıcıda çalışan, birinci şahıs bakış açısına sahip tek odalı 3D oyun prototipi. Yüksek kaliteli PBR malzemeler, yumuşak gölgeler, dokulu zemin ve Procedural görseller içerir.
+Tarayıcıda çalışan, birinci şahıs bakış açısına sahip 3D oyun prototipi. Oda, dış koridor, asansör ve alt kattaki mahalle alanını içerir. PBR malzemeler, yumuşak gölgeler ve Procedural görseller kullanılır.
 
 ## Çalıştırma
 
@@ -25,8 +25,11 @@ Ardından `http://localhost:8000` adresini açın.
 ## Etkileşimler
 
 - Sandalyeye oturup kalkma
-- Masa lambasını ve tavan ışığını açma/kapatma
+- Masa lambasını, tavan ışığını ve masa bilgisayarını açma/kapatma
 - Kitabı açma/kapatma
 - Kahve, anahtar ve kumandayı alma/bırakma
 - Radyoyu açma/kapatma
-- Kapıyı deneme
+- Masadaki anahtarı alıp kapıya giderek `E` ile kapıyı açma
+- Kapı açıkken dış koridora yürüyerek çıkma
+- Dış koridordaki asansörle aşağı inme
+- Alt kattaki mahallede dolaşma ve asansörle yukarı çıkma
