@@ -1,6 +1,6 @@
 # first-person-room-game
 
-Tarayıcıda çalışan, birinci şahıs bakış açısına sahip 3D oyun prototipi. Apartman dairesi, dış koridor, asansör, dört dükkanlı mahalle ve yönetilebilir bir lokanta içerir.
+Tarayıcıda çalışan, birinci şahıs bakış açısına sahip 3D oyun prototipi. Apartman dairesi, dış koridor, asansör, dört dükkanlı mahalle ve yönetilebilir bir lokanta içerir. ACES tone mapping, Bloom, SMAA, yüksek çözünürlüklü gölgeler ve procedural PBR dokular kullanır.
 
 ## Çalıştırma
 
