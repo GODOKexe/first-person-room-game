@@ -1,0 +1,1814 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Birinci Şahıs Oda</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #0b0f16; color: #f7f3ea; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    #app, #app canvas { width: 100%; height: 100%; display: block; }
+    #hud { position: fixed; bottom: 20px; left: 20px; z-index: 4; pointer-events: none; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.65); }
+    #hud strong { display: block; font-size: 15px; letter-spacing: 0.02em; }
+    #hud span { display: block; margin-top: 6px; color: rgba(255, 255, 255, 0.72); font-size: 12px; }
+    #crosshair { position: fixed; left: 50%; top: 50%; z-index: 5; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border: 1px solid rgba(255, 255, 255, 0.85); border-radius: 50%; box-shadow: 0 0 8px rgba(0, 0, 0, 0.5); pointer-events: none; transition: transform 120ms ease, border-color 120ms ease; }
+    #crosshair.active { transform: scale(1.65); border-color: #ffd166; }
+    #prompt, #toast { position: fixed; left: 50%; z-index: 5; transform: translateX(-50%); padding: 9px 14px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 999px; background: rgba(8, 12, 18, 0.72); backdrop-filter: blur(10px); font-size: 13px; opacity: 0; transition: opacity 160ms ease; pointer-events: none; white-space: nowrap; }
+    #prompt { bottom: 34px; }
+    #toast { bottom: 82px; color: #ffe3a3; }
+    #prompt.visible, #toast.visible { opacity: 1; }
+    #fade { position: fixed; inset: 0; z-index: 20; background: #05070b; opacity: 0; pointer-events: none; transition: opacity 450ms ease; }
+    #fade.active { opacity: 1; }
+    #overlay { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 24px; background: radial-gradient(circle at 50% 20%, rgba(63, 78, 99, 0.5), rgba(5, 8, 13, 0.9)); backdrop-filter: blur(12px); transition: opacity 220ms ease; }
+    #overlay.hidden { opacity: 0; pointer-events: none; }
+    .panel { width: min(560px, 100%); padding: 34px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 24px; background: linear-gradient(145deg, rgba(28, 35, 47, 0.94), rgba(12, 17, 25, 0.96)); box-shadow: 0 30px 90px rgba(0, 0, 0, 0.45); }
+    .eyebrow { margin: 0 0 10px; color: #ffd166; font-size: 11px; font-weight: 700; letter-spacing: 0.18em; }
+    h1 { margin: 0; font-size: clamp(30px, 6vw, 46px); line-height: 1.05; }
+    .description { margin: 16px 0 22px; color: rgba(255, 255, 255, 0.72); line-height: 1.6; }
+    .controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 24px; }
+    .control { padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); color: rgba(255, 255, 255, 0.78); font-size: 12px; }
+    .control b { display: inline-block; min-width: 58px; color: #fff; }
+    button { width: 100%; padding: 14px 18px; border: 0; border-radius: 14px; background: #ffd166; color: #171207; font: inherit; font-weight: 800; cursor: pointer; transition: transform 120ms ease, background 120ms ease; }
+    button:hover { transform: translateY(-1px); background: #ffdf8a; }
+    button:focus-visible { outline: 3px solid rgba(255, 209, 102, 0.45); outline-offset: 3px; }
+    #status { position: fixed; top: 20px; right: 20px; z-index: 12; padding: 10px 14px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 14px; background: rgba(8, 12, 18, 0.78); backdrop-filter: blur(10px); font-size: 13px; font-weight: 700; pointer-events: none; }
+    #mapPanel { position: fixed; top: 20px; left: 20px; z-index: 6; width: 180px; padding: 10px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 16px; background: rgba(8, 12, 18, 0.78); backdrop-filter: blur(10px); opacity: 0; pointer-events: none; transition: width 160ms ease, opacity 160ms ease; }
+    #mapPanel.visible { opacity: 1; }
+    #mapPanel.expanded { width: 300px; }
+    #mapCanvas { display: block; width: 100%; height: auto; border-radius: 10px; }
+    #mapLabel { margin-top: 7px; color: rgba(255, 255, 255, 0.75); font-size: 11px; text-align: center; }
+    #menu { position: fixed; inset: 0; z-index: 15; display: grid; place-items: center; padding: 24px; background: rgba(5, 8, 13, 0.72); backdrop-filter: blur(8px); }
+    #menu.hidden { display: none; }
+    .menu-panel { width: min(620px, 100%); max-height: 84vh; overflow: auto; }
+    #menuText { color: rgba(255, 255, 255, 0.76); line-height: 1.6; white-space: pre-line; }
+    #menuButtons { display: grid; gap: 10px; margin-top: 18px; }
+    #menuButtons button:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+    .timing-bar { position: relative; height: 18px; margin: 16px 0; overflow: hidden; border-radius: 999px; background: #1f2937; }
+    .timing-zone { position: absolute; inset: 0 auto 0 35%; width: 30%; background: rgba(74, 222, 128, 0.5); }
+    .timing-marker { position: absolute; top: -3px; left: 0; width: 4px; height: 24px; background: #ffd166; }
+    @media (max-width: 520px) { .panel { padding: 24px; } .controls { grid-template-columns: 1fr; } #hud span { max-width: 230px; line-height: 1.5; } #mapPanel { width: 140px; } #mapPanel.expanded { width: 220px; } }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <div id="hud"><strong>Birinci Şahıs Oda</strong><span>WASD hareket · Fare bakış · E etkileşim · M harita · Esc fareyi bırak</span></div>
+  <div id="status"></div>
+  <div id="crosshair"></div>
+  <div id="mapPanel"><canvas id="mapCanvas" width="300" height="300"></canvas><div id="mapLabel">Mahalle Haritası · M</div></div>
+  <div id="toast"></div>
+  <div id="prompt"></div>
+  <div id="overlay">
+    <div class="panel">
+      <p class="eyebrow">TEK ODA · İLK AŞAMA</p>
+      <h1>Birinci Şahıs Oda</h1>
+      <p class="description">Odada dolaşabilir, anahtarla kapıyı açıp dışarı çıkabilir ve asansörle mahalleye inebilirsin.</p>
+      <p class="description">İlk tarif önerileri: Domates Çorbası · Peynirli Tost · Sebze Sote</p>
+      <div class="controls">
+        <div class="control"><b>WASD</b> Hareket</div>
+        <div class="control"><b>Fare</b> Bakış</div>
+        <div class="control"><b>E</b> Etkileşim</div>
+        <div class="control"><b>Shift</b> Hızlı yürüyüş</div>
+      </div>
+      <button id="start" type="button">Odaya gir</button>
+    </div>
+  </div>
+  <div id="menu" class="hidden">
+    <div class="panel menu-panel">
+      <h2 id="menuTitle"></h2>
+      <p id="menuText"></p>
+      <div id="menuExtra"></div>
+      <div id="menuButtons"></div>
+    </div>
+  </div>
+  <div id="fade"></div>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module">
+    import * as THREE from 'three';
+    import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+    const container = document.getElementById('app');
+    const overlay = document.getElementById('overlay');
+    const startButton = document.getElementById('start');
+    const promptElement = document.getElementById('prompt');
+    const toastElement = document.getElementById('toast');
+    const crosshair = document.getElementById('crosshair');
+    const fadeElement = document.getElementById('fade');
+    const statusElement = document.getElementById('status');
+    const mapPanel = document.getElementById('mapPanel');
+    const mapCanvas = document.getElementById('mapCanvas');
+    const mapContext = mapCanvas.getContext('2d');
+    const menuElement = document.getElementById('menu');
+    const menuTitle = document.getElementById('menuTitle');
+    const menuText = document.getElementById('menuText');
+    const menuExtra = document.getElementById('menuExtra');
+    const menuButtons = document.getElementById('menuButtons');
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.16;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b0f16);
+    scene.fog = new THREE.Fog(0x1a2330, 20, 60);
+
+    const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.05, 60);
+    camera.rotation.order = 'YXZ';
+    camera.position.set(0, 1.65, 2.15);
+    scene.add(camera);
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+    pmrem.dispose();
+
+    const composer = new EffectComposer(renderer);
+    composer.setPixelRatio(renderer.getPixelRatio());
+    composer.addPass(new RenderPass(scene, camera));
+    composer.addPass(new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.32, 0.45, 0.85));
+    composer.addPass(new SMAAPass(window.innerWidth, window.innerHeight));
+    composer.addPass(new OutputPass());
+
+    function seededRandom(seed) {
+      return () => {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+    }
+
+    function makeTexture(width, height, draw) {
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext('2d');
+      draw(context, width, height);
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      return texture;
+    }
+
+    const random = seededRandom(42);
+    const woodTexture = makeTexture(512, 512, (context, width, height) => {
+      context.fillStyle = '#5b3b26';
+      context.fillRect(0, 0, width, height);
+      const plankHeight = 64;
+      for (let y = 0; y < height; y += plankHeight) {
+        const lightness = 27 + random() * 10;
+        context.fillStyle = `hsl(27 38% ${lightness}%)`;
+        context.fillRect(0, y + 1, width, plankHeight - 3);
+        for (let i = 0; i < 24; i += 1) {
+          context.strokeStyle = `rgba(35, 20, 12, ${0.05 + random() * 0.12})`;
+          context.beginPath();
+          const lineY = y + random() * plankHeight;
+          context.moveTo(0, lineY);
+          context.bezierCurveTo(width * 0.3, lineY + random() * 8, width * 0.7, lineY - random() * 8, width, lineY + random() * 4);
+          context.stroke();
+        }
+        context.fillStyle = 'rgba(20, 12, 8, 0.35)';
+        context.fillRect(0, y + plankHeight - 2, width, 2);
+        const seam = random() * width;
+        context.fillRect(seam, y, 2, plankHeight);
+      }
+    });
+    woodTexture.wrapS = THREE.RepeatWrapping;
+    woodTexture.wrapT = THREE.RepeatWrapping;
+    woodTexture.repeat.set(4, 3);
+
+    const rugTexture = makeTexture(512, 512, (context, width, height) => {
+      context.fillStyle = '#233b4d';
+      context.fillRect(0, 0, width, height);
+      context.strokeStyle = '#c59a52';
+      context.lineWidth = 18;
+      context.strokeRect(24, 24, width - 48, height - 48);
+      context.strokeStyle = 'rgba(238, 214, 165, 0.55)';
+      context.lineWidth = 4;
+      context.strokeRect(48, 48, width - 96, height - 96);
+      for (let x = 96; x < width - 64; x += 80) {
+        for (let y = 96; y < height - 64; y += 80) {
+          context.save();
+          context.translate(x, y);
+          context.rotate(Math.PI / 4);
+          context.strokeStyle = 'rgba(238, 214, 165, 0.32)';
+          context.strokeRect(-18, -18, 36, 36);
+          context.restore();
+        }
+      }
+    });
+
+    const skyTexture = makeTexture(512, 256, (context, width, height) => {
+      const gradient = context.createLinearGradient(0, 0, 0, height);
+      gradient.addColorStop(0, '#6f9fc9');
+      gradient.addColorStop(0.55, '#f2b38a');
+      gradient.addColorStop(1, '#f8d9a0');
+      context.fillStyle = gradient;
+      context.fillRect(0, 0, width, height);
+      context.fillStyle = 'rgba(255, 244, 214, 0.85)';
+      context.beginPath();
+      context.arc(width * 0.72, height * 0.42, 34, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = 'rgba(255, 255, 255, 0.22)';
+      for (let i = 0; i < 9; i += 1) {
+        context.beginPath();
+        context.ellipse(random() * width, 40 + random() * 100, 40 + random() * 50, 10 + random() * 14, 0, 0, Math.PI * 2);
+        context.fill();
+      }
+    });
+
+    const skyDome = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), new THREE.MeshBasicMaterial({ map: skyTexture, side: THREE.BackSide, fog: false }));
+    scene.add(skyDome);
+
+    const paintingTexture = makeTexture(512, 384, (context, width, height) => {
+      const gradient = context.createLinearGradient(0, 0, width, height);
+      gradient.addColorStop(0, '#182b3a');
+      gradient.addColorStop(0.5, '#8b5e55');
+      gradient.addColorStop(1, '#e0a56f');
+      context.fillStyle = gradient;
+      context.fillRect(0, 0, width, height);
+      context.fillStyle = 'rgba(255, 224, 170, 0.85)';
+      context.beginPath();
+      context.arc(width * 0.7, height * 0.32, 54, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = '#26343a';
+      context.beginPath();
+      context.moveTo(0, height);
+      context.lineTo(width * 0.28, height * 0.52);
+      context.lineTo(width * 0.48, height * 0.78);
+      context.lineTo(width * 0.7, height * 0.44);
+      context.lineTo(width, height * 0.72);
+      context.lineTo(width, height);
+      context.closePath();
+      context.fill();
+    });
+
+    const computerTexture = makeTexture(512, 320, (context, width, height) => {
+      const gradient = context.createLinearGradient(0, 0, width, height);
+      gradient.addColorStop(0, '#0f172a');
+      gradient.addColorStop(1, '#1e3a8a');
+      context.fillStyle = gradient;
+      context.fillRect(0, 0, width, height);
+      context.fillStyle = '#93c5fd';
+      context.font = 'bold 42px monospace';
+      context.fillText('FPR-01', 42, 92);
+      context.fillStyle = '#dbeafe';
+      context.font = '24px monospace';
+      context.fillText('SISTEM HAZIR', 42, 142);
+      context.strokeStyle = 'rgba(147, 197, 253, 0.45)';
+      context.lineWidth = 3;
+      context.strokeRect(32, 24, width - 64, height - 48);
+      context.fillStyle = '#60a5fa';
+      context.fillRect(42, 184, 170, 12);
+      context.fillRect(42, 214, 260, 12);
+      context.fillRect(42, 244, 110, 12);
+    });
+
+    const plasterTexture = makeTexture(256, 256, (context, width, height) => {
+      context.fillStyle = '#c8c2b8';
+      context.fillRect(0, 0, width, height);
+      for (let i = 0; i < 3500; i += 1) {
+        const alpha = random() * 0.08;
+        context.fillStyle = random() > 0.5 ? `rgba(255,255,255,${alpha})` : `rgba(40,35,30,${alpha})`;
+        context.fillRect(random() * width, random() * height, 1 + random() * 2, 1 + random() * 2);
+      }
+    });
+    plasterTexture.wrapS = THREE.RepeatWrapping;
+    plasterTexture.wrapT = THREE.RepeatWrapping;
+    plasterTexture.repeat.set(2, 2);
+
+    const woodGrainTexture = makeTexture(256, 256, (context, width, height) => {
+      context.fillStyle = '#b98a62';
+      context.fillRect(0, 0, width, height);
+      for (let i = 0; i < 90; i += 1) {
+        context.strokeStyle = `rgba(70,35,18,${0.04 + random() * 0.12})`;
+        context.lineWidth = 1 + random() * 2;
+        context.beginPath();
+        const y = random() * height;
+        context.moveTo(0, y);
+        context.bezierCurveTo(width * 0.3, y + random() * 12, width * 0.7, y - random() * 12, width, y + random() * 6);
+        context.stroke();
+      }
+    });
+    woodGrainTexture.wrapS = THREE.RepeatWrapping;
+    woodGrainTexture.wrapT = THREE.RepeatWrapping;
+
+    const fabricTexture = makeTexture(128, 128, (context, width, height) => {
+      context.fillStyle = '#c8c8c8';
+      context.fillRect(0, 0, width, height);
+      for (let i = 0; i < width; i += 4) {
+        context.fillStyle = 'rgba(255,255,255,0.18)';
+        context.fillRect(i, 0, 1, height);
+        context.fillStyle = 'rgba(0,0,0,0.12)';
+        context.fillRect(0, i, width, 1);
+      }
+    });
+    fabricTexture.wrapS = THREE.RepeatWrapping;
+    fabricTexture.wrapT = THREE.RepeatWrapping;
+    fabricTexture.repeat.set(4, 4);
+
+    const asphaltTexture = makeTexture(256, 256, (context, width, height) => {
+      context.fillStyle = '#555555';
+      context.fillRect(0, 0, width, height);
+      for (let i = 0; i < 6000; i += 1) {
+        const shade = Math.floor(45 + random() * 90);
+        context.fillStyle = `rgba(${shade},${shade},${shade},0.35)`;
+        context.fillRect(random() * width, random() * height, 1 + random() * 2, 1 + random() * 2);
+      }
+    });
+    asphaltTexture.wrapS = THREE.RepeatWrapping;
+    asphaltTexture.wrapT = THREE.RepeatWrapping;
+    asphaltTexture.repeat.set(8, 8);
+
+    const sidewalkTexture = makeTexture(256, 256, (context, width, height) => {
+      context.fillStyle = '#b8b2a8';
+      context.fillRect(0, 0, width, height);
+      context.strokeStyle = 'rgba(70,65,60,0.35)';
+      context.lineWidth = 3;
+      for (let i = 0; i <= width; i += 64) {
+        context.beginPath(); context.moveTo(i, 0); context.lineTo(i, height); context.stroke();
+        context.beginPath(); context.moveTo(0, i); context.lineTo(width, i); context.stroke();
+      }
+    });
+    sidewalkTexture.wrapS = THREE.RepeatWrapping;
+    sidewalkTexture.wrapT = THREE.RepeatWrapping;
+    sidewalkTexture.repeat.set(4, 4);
+
+    const facadeTexture = makeTexture(256, 256, (context, width, height) => {
+      context.fillStyle = '#a8adb2';
+      context.fillRect(0, 0, width, height);
+      for (let i = 0; i < 2200; i += 1) {
+        context.fillStyle = `rgba(50,55,60,${random() * 0.06})`;
+        context.fillRect(random() * width, random() * height, 2, 2);
+      }
+      context.strokeStyle = 'rgba(60,65,70,0.18)';
+      context.lineWidth = 2;
+      for (let y = 32; y < height; y += 64) {
+        context.beginPath(); context.moveTo(0, y); context.lineTo(width, y); context.stroke();
+      }
+    });
+    facadeTexture.wrapS = THREE.RepeatWrapping;
+    facadeTexture.wrapT = THREE.RepeatWrapping;
+    facadeTexture.repeat.set(2, 2);
+
+    const wallMaterial = new THREE.MeshStandardMaterial({ map: plasterTexture, color: 0xffffff, roughness: 0.94 });
+    const ceilingMaterial = new THREE.MeshStandardMaterial({ map: plasterTexture, color: 0xe8e2d8, roughness: 0.96 });
+    const floorMaterial = new THREE.MeshPhysicalMaterial({ map: woodTexture, roughness: 0.38, metalness: 0.08, clearcoat: 0.35, clearcoatRoughness: 0.35 });
+    const woodMaterial = new THREE.MeshStandardMaterial({ map: woodGrainTexture, color: 0xffffff, roughness: 0.36, metalness: 0.05 });
+    const darkWoodMaterial = new THREE.MeshStandardMaterial({ map: woodGrainTexture, color: 0x6b4a35, roughness: 0.45 });
+    const metalMaterial = new THREE.MeshStandardMaterial({ color: 0xb8c0c8, roughness: 0.18, metalness: 0.95 });
+    const fabricMaterial = new THREE.MeshStandardMaterial({ map: fabricTexture, color: 0x52677a, roughness: 0.88 });
+    const rugMaterial = new THREE.MeshStandardMaterial({ map: rugTexture, roughness: 0.98 });
+    const blackMaterial = new THREE.MeshStandardMaterial({ color: 0x15191f, roughness: 0.36, metalness: 0.25 });
+
+    function box(width, height, depth, material, x = 0, y = 0, z = 0, radius = 0) {
+      const safeRadius = Math.min(radius, width / 2, height / 2, depth / 2);
+      const geometry = safeRadius > 0
+        ? new RoundedBoxGeometry(width, height, depth, 3, safeRadius)
+        : new THREE.BoxGeometry(width, height, depth);
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      return mesh;
+    }
+
+    function cylinder(radiusTop, radiusBottom, height, material, x = 0, y = 0, z = 0, segments = 32, openEnded = false) {
+      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radiusTop, radiusBottom, height, segments, 1, openEnded), material);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      return mesh;
+    }
+
+    function sphere(radius, material, x = 0, y = 0, z = 0) {
+      const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 24, 16), material);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      return mesh;
+    }
+
+    const room = new THREE.Group();
+    scene.add(room);
+    room.add(box(8, 0.1, 6, floorMaterial, 0, -0.05, 0));
+    room.add(box(8, 0.1, 6, ceilingMaterial, 0, 3.25, 0));
+    room.add(box(0.1, 3.2, 6, wallMaterial, -4, 1.6, 0));
+    room.add(box(0.1, 3.2, 6, wallMaterial, 4, 1.6, 0));
+    room.add(box(0.94, 3.2, 0.1, wallMaterial, -3.53, 1.6, 3));
+    room.add(box(5.94, 3.2, 0.1, wallMaterial, 1.03, 1.6, 3));
+    room.add(box(1.12, 0.96, 0.1, wallMaterial, -2.5, 2.72, 3));
+    room.add(box(4.7, 3.2, 0.1, wallMaterial, -1.65, 1.6, -3));
+    room.add(box(1.1, 3.2, 0.1, wallMaterial, 3.45, 1.6, -3));
+    room.add(box(2.2, 1.1, 0.1, wallMaterial, 1.8, 0.55, -3));
+    room.add(box(2.2, 0.7, 0.1, wallMaterial, 1.8, 2.85, -3));
+
+    room.add(box(8, 0.12, 0.06, darkWoodMaterial, 0, 0.06, -2.93));
+    room.add(box(0.94, 0.12, 0.06, darkWoodMaterial, -3.53, 0.06, 2.93));
+    room.add(box(5.94, 0.12, 0.06, darkWoodMaterial, 1.03, 0.06, 2.93));
+    room.add(box(0.06, 0.12, 6, darkWoodMaterial, -3.93, 0.06, 0));
+    room.add(box(0.06, 0.12, 6, darkWoodMaterial, 3.93, 0.06, 0));
+    room.add(box(4.6, 0.025, 3.2, rugMaterial, 0, 0.014, 0.35));
+
+    const sky = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.3), new THREE.MeshBasicMaterial({ map: skyTexture }));
+    sky.position.set(1.8, 1.8, -3.16);
+    room.add(sky);
+
+    const windowGroup = new THREE.Group();
+    windowGroup.position.set(1.8, 1.8, -2.9);
+    windowGroup.add(box(0.08, 1.5, 0.08, darkWoodMaterial, -1.1, 0, 0));
+    windowGroup.add(box(0.08, 1.5, 0.08, darkWoodMaterial, 1.1, 0, 0));
+    windowGroup.add(box(2.28, 0.08, 0.08, darkWoodMaterial, 0, -0.71, 0));
+    windowGroup.add(box(2.28, 0.08, 0.08, darkWoodMaterial, 0, 0.71, 0));
+    windowGroup.add(box(0.05, 1.4, 0.06, darkWoodMaterial, 0, 0, 0));
+    windowGroup.add(box(2.2, 0.05, 0.06, darkWoodMaterial, 0, 0, 0));
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.3), new THREE.MeshBasicMaterial({ color: 0xbfe3ff, transparent: true, opacity: 0.12, side: THREE.DoubleSide }));
+    glass.position.z = 0.03;
+    windowGroup.add(glass);
+    room.add(windowGroup);
+
+    const curtainMaterial = new THREE.MeshStandardMaterial({ map: fabricTexture, color: 0x7c4b3e, roughness: 0.96, side: THREE.DoubleSide });
+    const curtainLeft = box(0.38, 1.85, 0.08, curtainMaterial, 0.48, 1.72, -2.72, 0.03);
+    const curtainRight = box(0.38, 1.85, 0.08, curtainMaterial, 3.12, 1.72, -2.72, 0.03);
+    curtainLeft.rotation.z = -0.04;
+    curtainRight.rotation.z = 0.04;
+    room.add(curtainLeft, curtainRight);
+    const curtainRod = cylinder(0.025, 0.025, 3.1, metalMaterial, 1.8, 2.72, -2.72);
+    curtainRod.rotation.z = Math.PI / 2;
+    room.add(curtainRod);
+
+    const door = new THREE.Group();
+    door.position.set(-2.5, 0, 2.9);
+    const doorPanel = new THREE.Group();
+    doorPanel.position.set(-0.56, 0, 0);
+    doorPanel.add(box(1.12, 2.24, 0.09, darkWoodMaterial, 0.56, 1.12, 0, 0.02));
+    doorPanel.add(sphere(0.055, metalMaterial, 0.96, 1.08, -0.09));
+    door.add(doorPanel);
+    door.add(box(0.08, 2.36, 0.12, woodMaterial, -0.62, 1.18, -0.02));
+    door.add(box(0.08, 2.36, 0.12, woodMaterial, 0.62, 1.18, -0.02));
+    door.add(box(1.32, 0.08, 0.12, woodMaterial, 0, 2.34, -0.02));
+    room.add(door);
+
+    const painting = new THREE.Group();
+    painting.position.set(1.2, 1.8, 2.91);
+    painting.rotation.y = Math.PI;
+    painting.add(box(1.55, 1.15, 0.06, darkWoodMaterial, 0, 0, 0));
+    const paintingCanvas = new THREE.Mesh(new THREE.PlaneGeometry(1.38, 0.98), new THREE.MeshStandardMaterial({ map: paintingTexture, roughness: 0.8 }));
+    paintingCanvas.position.z = 0.04;
+    painting.add(paintingCanvas);
+    room.add(painting);
+
+    const desk = new THREE.Group();
+    desk.position.set(-2.4, 0, -2.35);
+    desk.add(box(2.4, 0.08, 0.9, woodMaterial, 0, 0.78, 0, 0.025));
+    desk.add(box(0.08, 0.78, 0.08, darkWoodMaterial, -1.05, 0.39, -0.35));
+    desk.add(box(0.08, 0.78, 0.08, darkWoodMaterial, 1.05, 0.39, -0.35));
+    desk.add(box(0.08, 0.78, 0.08, darkWoodMaterial, -1.05, 0.39, 0.35));
+    desk.add(box(0.08, 0.78, 0.08, darkWoodMaterial, 1.05, 0.39, 0.35));
+    desk.add(box(0.72, 0.18, 0.76, darkWoodMaterial, 0.62, 0.64, 0, 0.02));
+    desk.add(box(0.18, 0.025, 0.03, metalMaterial, 0.62, 0.64, 0.39));
+    room.add(desk);
+
+    const chair = new THREE.Group();
+    chair.position.set(-2.4, 0, -1.25);
+    chair.add(box(0.68, 0.09, 0.68, fabricMaterial, 0, 0.49, 0, 0.035));
+    chair.add(box(0.68, 0.78, 0.09, fabricMaterial, 0, 0.91, 0.29, 0.035));
+    chair.add(box(0.08, 0.48, 0.08, darkWoodMaterial, -0.27, 0.24, -0.27));
+    chair.add(box(0.08, 0.48, 0.08, darkWoodMaterial, 0.27, 0.24, -0.27));
+    chair.add(box(0.08, 0.48, 0.08, darkWoodMaterial, -0.27, 0.24, 0.27));
+    chair.add(box(0.08, 0.48, 0.08, darkWoodMaterial, 0.27, 0.24, 0.27));
+    chair.add(box(0.08, 0.08, 0.62, darkWoodMaterial, -0.38, 0.68, 0));
+    chair.add(box(0.08, 0.08, 0.62, darkWoodMaterial, 0.38, 0.68, 0));
+    room.add(chair);
+
+    const bookshelf = new THREE.Group();
+    bookshelf.position.set(3.72, 0, -1.2);
+    bookshelf.add(box(0.06, 2.2, 2, darkWoodMaterial, 0.2, 1.1, 0));
+    bookshelf.add(box(0.45, 2.2, 0.08, woodMaterial, 0, 1.1, -1));
+    bookshelf.add(box(0.45, 2.2, 0.08, woodMaterial, 0, 1.1, 1));
+    [0.08, 0.62, 1.16, 1.7, 2.18].forEach((y) => bookshelf.add(box(0.45, 0.05, 2, woodMaterial, 0, y, 0)));
+    const bookColors = [0x7f3f3f, 0x304f6d, 0x6b6338, 0x4d3b63, 0x2f6257, 0x8a5a35];
+    [0.14, 0.68, 1.22, 1.76].forEach((y, shelfIndex) => {
+      for (let i = 0; i < 8; i += 1) {
+        const material = new THREE.MeshStandardMaterial({ color: bookColors[(i + shelfIndex) % bookColors.length], roughness: 0.72 });
+        const height = 0.28 + random() * 0.14;
+        bookshelf.add(box(0.25, height, 0.12, material, -0.04, y + height / 2, -0.82 + i * 0.22, 0.008));
+      }
+    });
+    room.add(bookshelf);
+
+    const plant = new THREE.Group();
+    plant.position.set(3.1, 0, 2.1);
+    const terracottaMaterial = new THREE.MeshStandardMaterial({ color: 0xa65f43, roughness: 0.82 });
+    const leafMaterial = new THREE.MeshStandardMaterial({ color: 0x2f6b45, roughness: 0.72, side: THREE.DoubleSide });
+    plant.add(cylinder(0.28, 0.22, 0.45, terracottaMaterial, 0, 0.225, 0));
+    plant.add(cylinder(0.24, 0.24, 0.02, new THREE.MeshStandardMaterial({ color: 0x2b1d15, roughness: 1 }), 0, 0.45, 0));
+    for (let i = 0; i < 9; i += 1) {
+      const angle = (i / 9) * Math.PI * 2;
+      const stem = cylinder(0.012, 0.018, 0.65 + random() * 0.35, leafMaterial, Math.cos(angle) * 0.08, 0.78, Math.sin(angle) * 0.08, 12);
+      stem.rotation.z = Math.cos(angle) * 0.28;
+      stem.rotation.x = Math.sin(angle) * 0.28;
+      plant.add(stem);
+      const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.2, 1), leafMaterial);
+      leaf.position.set(Math.cos(angle) * (0.18 + random() * 0.18), 0.85 + random() * 0.45, Math.sin(angle) * (0.18 + random() * 0.18));
+      leaf.scale.set(0.55, 1.35, 0.28);
+      leaf.rotation.set(random(), angle, random());
+      leaf.castShadow = true;
+      leaf.receiveShadow = true;
+      plant.add(leaf);
+    }
+    room.add(plant);
+
+    const ceilingLightGroup = new THREE.Group();
+    ceilingLightGroup.position.set(0, 3.02, 0);
+    ceilingLightGroup.add(cylinder(0.34, 0.34, 0.08, metalMaterial, 0, 0.14, 0));
+    const ceilingBulbMaterial = new THREE.MeshStandardMaterial({ color: 0xfff1cf, emissive: 0xffd59a, emissiveIntensity: 2.2, roughness: 0.25 });
+    ceilingLightGroup.add(sphere(0.2, ceilingBulbMaterial, 0, 0, 0));
+    room.add(ceilingLightGroup);
+    const ceilingLight = new THREE.PointLight(0xffd7a0, 18, 9, 2);
+    ceilingLight.position.set(0, 2.75, 0);
+    ceilingLight.castShadow = true;
+    ceilingLight.shadow.mapSize.set(2048, 2048);
+    scene.add(ceilingLight);
+
+    const hemisphere = new THREE.HemisphereLight(0xcfe4ff, 0x4a3428, 0.55);
+    scene.add(hemisphere);
+    const sun = new THREE.DirectionalLight(0xffd2a1, 2.4);
+    sun.position.set(3.5, 5.5, -6);
+    sun.target.position.set(-0.5, 0, 0.5);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(4096, 4096);
+    sun.shadow.camera.left = -6;
+    sun.shadow.camera.right = 6;
+    sun.shadow.camera.top = 6;
+    sun.shadow.camera.bottom = -6;
+    sun.shadow.camera.near = 0.5;
+    sun.shadow.camera.far = 18;
+    sun.shadow.bias = -0.0003;
+    sun.shadow.normalBias = 0.02;
+    sun.shadow.camera.updateProjectionMatrix();
+    scene.add(sun, sun.target);
+
+    const lamp = new THREE.Group();
+    lamp.position.set(-0.95, 0.82, -0.15);
+    const lampShadeMaterial = new THREE.MeshStandardMaterial({ color: 0x314b45, roughness: 0.7, side: THREE.DoubleSide });
+    const bulbMaterial = new THREE.MeshStandardMaterial({ color: 0xfff0c2, emissive: 0xffc56e, emissiveIntensity: 2.5, roughness: 0.2 });
+    lamp.add(cylinder(0.16, 0.18, 0.05, metalMaterial, 0, 0.025, 0));
+    lamp.add(cylinder(0.025, 0.025, 0.45, metalMaterial, 0, 0.25, 0));
+    lamp.add(new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.3, 0.28, 32, 1, true), lampShadeMaterial));
+    lamp.children[lamp.children.length - 1].position.y = 0.52;
+    lamp.children[lamp.children.length - 1].castShadow = true;
+    lamp.add(sphere(0.07, bulbMaterial, 0, 0.43, 0));
+    desk.add(lamp);
+    const lampLight = new THREE.PointLight(0xffc177, 12, 4.5, 2);
+    lampLight.position.set(0, 0.42, 0);
+    lamp.add(lampLight);
+
+    const book = new THREE.Group();
+    book.position.set(-0.45, 0.83, 0.18);
+    book.rotation.y = -0.18;
+    const pagesMaterial = new THREE.MeshStandardMaterial({ color: 0xe7dcc4, roughness: 0.9 });
+    const coverMaterial = new THREE.MeshStandardMaterial({ color: 0x7b2f3a, roughness: 0.55 });
+    book.add(box(0.42, 0.05, 0.3, pagesMaterial, 0, 0.025, 0, 0.008));
+    book.add(box(0.44, 0.018, 0.32, coverMaterial, 0, 0.005, 0, 0.006));
+    const coverPivot = new THREE.Group();
+    coverPivot.position.set(0, 0.06, 0.15);
+    coverPivot.add(box(0.44, 0.018, 0.32, coverMaterial, 0, 0, -0.16, 0.006));
+    book.add(coverPivot);
+    desk.add(book);
+
+    const mug = new THREE.Group();
+    mug.position.set(1.0, 0.82, 0.15);
+    const ceramicMaterial = new THREE.MeshStandardMaterial({ color: 0xd9d2c4, roughness: 0.28, metalness: 0.05 });
+    mug.add(cylinder(0.09, 0.08, 0.18, ceramicMaterial, 0, 0.09, 0));
+    const coffeeMaterial = new THREE.MeshStandardMaterial({ color: 0x2b160e, roughness: 0.25 });
+    mug.add(cylinder(0.075, 0.075, 0.008, coffeeMaterial, 0, 0.181, 0));
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.016, 12, 24, Math.PI), ceramicMaterial);
+    handle.position.set(0.09, 0.1, 0);
+    handle.rotation.z = -Math.PI / 2;
+    handle.castShadow = true;
+    mug.add(handle);
+    desk.add(mug);
+
+    const keys = new THREE.Group();
+    keys.position.set(-0.05, 0.83, 0.28);
+    const keyRing = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.009, 10, 24), metalMaterial);
+    keyRing.rotation.x = Math.PI / 2;
+    keyRing.position.y = 0.012;
+    keyRing.castShadow = true;
+    keys.add(keyRing);
+    keys.add(box(0.11, 0.012, 0.025, metalMaterial, 0.08, 0.012, 0));
+    keys.add(box(0.025, 0.012, 0.05, metalMaterial, 0.12, 0.012, 0.02));
+    desk.add(keys);
+
+    const remote = new THREE.Group();
+    remote.position.set(0.95, 0.82, -0.25);
+    remote.rotation.y = 0.25;
+    remote.add(box(0.09, 0.035, 0.24, blackMaterial, 0, 0.018, 0, 0.012));
+    for (let i = 0; i < 4; i += 1) {
+      remote.add(cylinder(0.012, 0.012, 0.008, i === 0 ? new THREE.MeshStandardMaterial({ color: 0xa33b3b, roughness: 0.4 }) : metalMaterial, 0, 0.039, -0.07 + i * 0.045, 12));
+    }
+    desk.add(remote);
+
+    const computer = new THREE.Group();
+    computer.position.set(0.35, 0.82, -0.18);
+    const computerScreenMaterial = new THREE.MeshStandardMaterial({ map: computerTexture, color: 0xffffff, emissive: 0x60a5fa, emissiveIntensity: 0.65, roughness: 0.25 });
+    const computerLedMaterial = new THREE.MeshStandardMaterial({ color: 0x172554, emissive: 0x3b82f6, emissiveIntensity: 0, roughness: 0.3 });
+    computer.add(box(0.28, 0.03, 0.18, blackMaterial, 0, 0.015, 0, 0.01));
+    computer.add(box(0.05, 0.22, 0.05, metalMaterial, 0, 0.13, 0));
+    computer.add(box(0.72, 0.45, 0.06, blackMaterial, 0, 0.43, 0, 0.025));
+    const computerScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.64, 0.37), computerScreenMaterial);
+    computerScreen.position.set(0, 0.43, 0.033);
+    computer.add(computerScreen);
+    computer.add(box(0.55, 0.025, 0.18, blackMaterial, 0, 0.02, 0.38, 0.01));
+    for (let row = 0; row < 3; row += 1) {
+      computer.add(box(0.48, 0.008, 0.025, metalMaterial, 0, 0.036, 0.32 + row * 0.045));
+    }
+    computer.add(box(0.07, 0.025, 0.11, blackMaterial, 0.38, 0.02, 0.38, 0.015));
+    computer.add(sphere(0.012, computerLedMaterial, 0.29, 0.25, 0.035));
+    desk.add(computer);
+
+    const radio = new THREE.Group();
+    radio.position.set(-0.05, 1.19, 0.45);
+    radio.add(box(0.28, 0.18, 0.42, blackMaterial, 0, 0.09, 0, 0.025));
+    const radioDisplayMaterial = new THREE.MeshStandardMaterial({ color: 0x25352d, emissive: 0x5dff9a, emissiveIntensity: 0, roughness: 0.35 });
+    radio.add(box(0.012, 0.07, 0.18, radioDisplayMaterial, -0.145, 0.11, -0.06));
+    for (let i = 0; i < 3; i += 1) {
+      const button = cylinder(0.018, 0.018, 0.012, metalMaterial, -0.15, 0.06, 0.08 + i * 0.055, 16);
+      button.rotation.z = Math.PI / 2;
+      radio.add(button);
+    }
+    const antenna = cylinder(0.006, 0.006, 0.42, metalMaterial, 0.06, 0.36, 0.14, 12);
+    antenna.rotation.z = -0.35;
+    radio.add(antenna);
+    bookshelf.add(radio);
+
+    const lightSwitch = new THREE.Group();
+    lightSwitch.position.set(-1.65, 1.25, 2.91);
+    lightSwitch.rotation.y = Math.PI;
+    lightSwitch.add(box(0.12, 0.18, 0.025, new THREE.MeshStandardMaterial({ color: 0xe4ded2, roughness: 0.5 }), 0, 0, 0, 0.01));
+    lightSwitch.add(box(0.045, 0.07, 0.035, blackMaterial, 0, 0, 0.025, 0.008));
+    room.add(lightSwitch);
+
+    const asphaltMaterial = new THREE.MeshStandardMaterial({ map: asphaltTexture, color: 0xffffff, roughness: 0.96 });
+    const roadMaterial = new THREE.MeshStandardMaterial({ map: asphaltTexture, color: 0x5a5a5a, roughness: 0.98 });
+    const sidewalkMaterial = new THREE.MeshStandardMaterial({ map: sidewalkTexture, color: 0xffffff, roughness: 0.94 });
+    const pathMaterial = new THREE.MeshStandardMaterial({ map: sidewalkTexture, color: 0xb0a89c, roughness: 0.92 });
+    const buildingMaterial = new THREE.MeshStandardMaterial({ map: facadeTexture, color: 0xffffff, roughness: 0.88 });
+    const windowMaterial = new THREE.MeshStandardMaterial({ color: 0x9cc9ff, emissive: 0x3b82f6, emissiveIntensity: 0.35, roughness: 0.22 });
+
+    const exterior = new THREE.Group();
+    scene.add(exterior);
+    exterior.add(box(16, 0.1, 10, asphaltMaterial, 0, -0.05, 8));
+    exterior.add(box(2.2, 0.03, 4.2, pathMaterial, -2.5, 0.015, 5.1));
+    exterior.add(box(0.18, 0.18, 0.18, windowMaterial, -3.25, 1.8, 3.18));
+    exterior.add(box(0.18, 0.18, 0.18, windowMaterial, -1.75, 1.8, 3.18));
+
+    function createElevator(position, rotationY) {
+      const elevator = new THREE.Group();
+      elevator.position.copy(position);
+      elevator.rotation.y = rotationY;
+      elevator.add(box(2.4, 0.08, 2.4, metalMaterial, 0, 0.04, 0));
+      elevator.add(box(2.4, 2.8, 0.08, metalMaterial, 0, 1.4, 1.16));
+      elevator.add(box(0.08, 2.8, 2.4, metalMaterial, -1.16, 1.4, 0));
+      elevator.add(box(0.08, 2.8, 2.4, metalMaterial, 1.16, 1.4, 0));
+      elevator.add(box(2.4, 0.08, 2.4, metalMaterial, 0, 2.84, 0));
+      elevator.add(box(0.12, 2.8, 0.12, darkWoodMaterial, -1.16, 1.4, -1.16));
+      elevator.add(box(0.12, 2.8, 0.12, darkWoodMaterial, 1.16, 1.4, -1.16));
+      elevator.add(box(2.4, 0.12, 0.12, darkWoodMaterial, 0, 2.78, -1.16));
+      elevator.add(box(0.18, 0.35, 0.06, blackMaterial, 0.92, 1.3, -1.2));
+      const buttonMaterial = new THREE.MeshStandardMaterial({ color: 0x172554, emissive: 0x60a5fa, emissiveIntensity: 1.4, roughness: 0.3 });
+      elevator.add(sphere(0.035, buttonMaterial, 0.92, 1.36, -1.24));
+      return elevator;
+    }
+
+    const upperElevator = createElevator(new THREE.Vector3(-2.5, 0, 9), 0);
+    exterior.add(upperElevator);
+
+    function makeLabelTexture(text, background = '#1f2937') {
+      return makeTexture(512, 128, (context, width, height) => {
+        context.fillStyle = background;
+        context.fillRect(0, 0, width, height);
+        context.fillStyle = '#f8fafc';
+        context.font = 'bold 54px sans-serif';
+        context.textAlign = 'center';
+        context.textBaseline = 'middle';
+        context.fillText(text, width / 2, height / 2);
+      });
+    }
+
+    function addLabel(parent, text, x, y, z, rotationY = 0, width = 2.4, height = 0.6, background) {
+      const label = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: makeLabelTexture(text, background), transparent: true, side: THREE.DoubleSide }));
+      label.position.set(x, y, z);
+      label.rotation.y = rotationY;
+      parent.add(label);
+      return label;
+    }
+
+    exterior.add(box(8, 6.4, 6, wallMaterial, 0, 6.4, 0));
+    exterior.add(box(8.4, 0.2, 6.4, darkWoodMaterial, 0, 9.7, 0));
+    [4.8, 7.6].forEach((y) => {
+      [-2.8, -0.8, 1.2, 3].forEach((x) => {
+        exterior.add(box(1.25, 1.35, 0.06, darkWoodMaterial, x, y, 3.03));
+        exterior.add(box(1.1, 1.2, 0.05, windowMaterial, x, y, 3.08));
+        exterior.add(box(1.35, 0.07, 0.18, sidewalkMaterial, x, y - 0.68, 3.16));
+        exterior.add(box(1.4, 0.08, 0.5, darkWoodMaterial, x, y - 0.72, 3.35));
+      });
+    });
+    exterior.add(box(8, 0.15, 4, ceilingMaterial, 0, 3.25, 5));
+    exterior.add(box(0.18, 3.2, 0.18, metalMaterial, -3.8, 1.6, 6.8));
+    exterior.add(box(0.18, 3.2, 0.18, metalMaterial, 3.8, 1.6, 6.8));
+    [0.5, 2.5].forEach((x) => {
+      exterior.add(box(1, 2.1, 0.08, darkWoodMaterial, x, 1.05, 3.18));
+      exterior.add(sphere(0.045, metalMaterial, x + 0.35, 1.05, 3.25));
+    });
+    addLabel(exterior, 'APARTMAN 12', -2.5, 2.65, 3.18, 0, 2.2, 0.5, '#374151');
+    const lobbyLight = new THREE.PointLight(0xffd59a, 8, 7, 2);
+    lobbyLight.position.set(0, 2.8, 5);
+    exterior.add(lobbyLight);
+
+    const neighborhood = new THREE.Group();
+    neighborhood.position.y = -4;
+    scene.add(neighborhood);
+    neighborhood.add(box(30, 0.1, 24, asphaltMaterial, 0, -0.05, 26));
+    neighborhood.add(box(6, 0.02, 24, roadMaterial, 0, 0.01, 26));
+    neighborhood.add(box(2, 0.04, 24, sidewalkMaterial, -5, 0.02, 26));
+    neighborhood.add(box(2, 0.04, 24, sidewalkMaterial, 5, 0.02, 26));
+    neighborhood.add(box(0.2, 0.12, 24, sidewalkMaterial, -3.15, 0.06, 26));
+    neighborhood.add(box(0.2, 0.12, 24, sidewalkMaterial, 3.15, 0.06, 26));
+    for (let x = -2.5; x <= 2.5; x += 1) {
+      neighborhood.add(box(0.45, 0.015, 2.4, sidewalkMaterial, x, 0.035, 20));
+    }
+    neighborhood.add(cylinder(0.35, 0.35, 0.02, metalMaterial, 1.2, 0.035, 27));
+    neighborhood.add(box(0.08, 0.01, 24, sidewalkMaterial, -2.7, 0.03, 26));
+    neighborhood.add(box(0.08, 0.01, 24, sidewalkMaterial, 2.7, 0.03, 26));
+    for (let z = 16; z < 38; z += 3) {
+      neighborhood.add(box(0.12, 0.01, 1.2, sidewalkMaterial, 0, 0.035, z));
+    }
+
+    function addNeighborhoodBuilding(x, z, width, height, depth) {
+      neighborhood.add(box(width, height, depth, buildingMaterial, x, height / 2, z));
+      neighborhood.add(box(width + 0.2, 0.25, depth + 0.2, darkWoodMaterial, x, height + 0.125, z));
+      for (let y = 1.2; y < height - 0.4; y += 1.4) {
+        for (let offset = -width / 2 + 0.8; offset < width / 2 - 0.4; offset += 1.4) {
+          const frontZ = z - depth / 2;
+          neighborhood.add(box(0.82, 0.92, 0.04, darkWoodMaterial, x + offset, y, frontZ - 0.03));
+          neighborhood.add(box(0.7, 0.8, 0.03, windowMaterial, x + offset, y, frontZ - 0.06));
+          neighborhood.add(box(0.9, 0.06, 0.14, sidewalkMaterial, x + offset, y - 0.49, frontZ - 0.1));
+        }
+      }
+    }
+
+    addNeighborhoodBuilding(-9, 24, 6, 6, 6);
+    addNeighborhoodBuilding(9, 24, 6, 6, 6);
+    addNeighborhoodBuilding(-9, 34, 6, 5, 5);
+    addNeighborhoodBuilding(9, 34, 6, 5, 5);
+
+    function addShopDoor(x, z, color) {
+      const shopDoor = new THREE.Group();
+      shopDoor.position.set(x, 0, z - 0.06);
+      const doorMaterial = new THREE.MeshStandardMaterial({ color, roughness: 0.55 });
+      shopDoor.add(box(1.1, 2.2, 0.08, doorMaterial, 0, 1.1, 0, 0.02));
+      shopDoor.add(sphere(0.045, metalMaterial, 0.38, 1.05, -0.06));
+      neighborhood.add(shopDoor);
+      return shopDoor;
+    }
+
+    const restaurantDoor = addShopDoor(-9, 21, 0x7b2f3a);
+    addShopDoor(9, 21, 0x304f6d);
+    addShopDoor(-9, 31.5, 0x2f6257);
+    addShopDoor(9, 31.5, 0x6b6338);
+    addLabel(neighborhood, 'LOKANTA', -9, 4.4, 20.9, Math.PI, 2.6, 0.65, '#7b2f3a');
+    addLabel(neighborhood, 'FIRIN', 9, 4.4, 20.9, Math.PI, 2.6, 0.65, '#304f6d');
+    addLabel(neighborhood, 'MANAV', -9, 3.9, 31.4, Math.PI, 2.6, 0.65, '#2f6257');
+    addLabel(neighborhood, 'MARKET', 9, 3.9, 31.4, Math.PI, 2.6, 0.65, '#6b6338');
+
+    const ingredientCatalog = {
+      domates: { name: 'Domates', price: 80 },
+      sebze: { name: 'Sebze', price: 60 },
+      un: { name: 'Un', price: 70 },
+      peynir: { name: 'Peynir', price: 120 },
+      balik: { name: 'Balık', price: 150 }
+    };
+
+    function createPerson(color) {
+      const person = new THREE.Group();
+      const clothesMaterial = new THREE.MeshStandardMaterial({ color, roughness: 0.78 });
+      const skinMaterial = new THREE.MeshStandardMaterial({ color: 0xd6a077, roughness: 0.68 });
+      const pantsMaterial = new THREE.MeshStandardMaterial({ color: 0x27313f, roughness: 0.86 });
+      const hairMaterial = new THREE.MeshStandardMaterial({ color: 0x2b1d16, roughness: 0.88 });
+      const eyeWhiteMaterial = new THREE.MeshStandardMaterial({ color: 0xf5f5f5, roughness: 0.3 });
+      const pupilMaterial = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.2 });
+      person.add(box(0.14, 0.55, 0.16, pantsMaterial, -0.11, 0.28, 0, 0.03));
+      person.add(box(0.14, 0.55, 0.16, pantsMaterial, 0.11, 0.28, 0, 0.03));
+      person.add(box(0.16, 0.1, 0.28, blackMaterial, -0.11, 0.05, 0.06, 0.03));
+      person.add(box(0.16, 0.1, 0.28, blackMaterial, 0.11, 0.05, 0.06, 0.03));
+      person.add(box(0.42, 0.62, 0.26, clothesMaterial, 0, 0.85, 0, 0.08));
+      const leftArm = cylinder(0.07, 0.08, 0.55, clothesMaterial, -0.27, 0.85, 0);
+      leftArm.rotation.z = -0.12;
+      const rightArm = cylinder(0.07, 0.08, 0.55, clothesMaterial, 0.27, 0.85, 0);
+      rightArm.rotation.z = 0.12;
+      person.add(leftArm, rightArm);
+      person.add(sphere(0.07, skinMaterial, -0.31, 0.52, 0));
+      person.add(sphere(0.07, skinMaterial, 0.31, 0.52, 0));
+      person.add(cylinder(0.07, 0.08, 0.12, skinMaterial, 0, 1.22, 0));
+      person.add(box(0.18, 0.08, 0.02, skinMaterial, 0, 1.15, 0.14));
+
+      const head = new THREE.Group();
+      head.position.set(0, 1.45, 0);
+      const skull = new THREE.Mesh(new THREE.SphereGeometry(0.18, 32, 24), skinMaterial);
+      skull.scale.set(0.82, 1.12, 0.9);
+      skull.position.y = 0.02;
+      skull.castShadow = true;
+      skull.receiveShadow = true;
+      head.add(skull);
+      head.add(box(0.22, 0.14, 0.18, skinMaterial, 0, -0.11, 0.02, 0.06));
+      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.185, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), hairMaterial);
+      hair.scale.set(0.84, 1.05, 0.92);
+      hair.position.y = 0.06;
+      hair.castShadow = true;
+      head.add(hair);
+      [-0.06, 0.06].forEach((x) => {
+        head.add(sphere(0.025, eyeWhiteMaterial, x, 0.02, 0.145));
+        head.add(sphere(0.012, pupilMaterial, x, 0.02, 0.165));
+        head.add(box(0.05, 0.012, 0.01, hairMaterial, x, 0.07, 0.15));
+        const ear = sphere(0.035, skinMaterial, x > 0 ? 0.155 : -0.155, 0, 0);
+        ear.scale.set(0.55, 1, 0.8);
+        head.add(ear);
+      });
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.07, 16), skinMaterial);
+      nose.position.set(0, -0.03, 0.18);
+      nose.rotation.x = Math.PI / 2;
+      nose.castShadow = true;
+      head.add(nose);
+      head.add(box(0.07, 0.012, 0.01, hairMaterial, 0, -0.09, 0.155));
+      person.add(head);
+      return person;
+    }
+
+    const npcs = [
+      { name: 'Ayşe', role: 'Manav', position: [-6.5, 0, 30.5], color: 0x2f6257, ingredients: ['domates', 'sebze'], lines: ['Taze domates ve sebze istiyorum, bugün çok bereketli.', 'Lokanta için en taze ürünleri buradan alabilirsin.'] },
+      { name: 'Mehmet', role: 'Fırın', position: [6.5, 0, 20.5], color: 0x304f6d, ingredients: ['un'], lines: ['Fırından yeni çıkmış un var.', 'İyi bir hamur işi için kaliteli un şart.'] },
+      { name: 'Zeynep', role: 'Market', position: [6.5, 0, 30.5], color: 0x6b6338, ingredients: ['peynir', 'balik'], lines: ['Peynir ve balık tezgâhım hazır.', 'Misafirlerine özel bir menü yapmak istersen buradayım.'] }
+    ];
+    npcs.forEach((npc) => {
+      npc.group = createPerson(npc.color);
+      npc.group.position.set(...npc.position);
+      npc.lineIndex = 0;
+      neighborhood.add(npc.group);
+    });
+
+    function addStreetlight(x, z) {
+      const lamp = new THREE.Group();
+      lamp.position.set(x, 0, z);
+      lamp.add(cylinder(0.2, 0.24, 0.25, metalMaterial, 0, 0.125, 0));
+      lamp.add(cylinder(0.06, 0.09, 3.3, metalMaterial, 0, 1.8, 0));
+      const armCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 3.25, 0),
+        new THREE.Vector3(0.18, 3.52, 0),
+        new THREE.Vector3(0.55, 3.52, 0)
+      ]);
+      const arm = new THREE.Mesh(new THREE.TubeGeometry(armCurve, 20, 0.045, 8, false), metalMaterial);
+      arm.castShadow = true;
+      lamp.add(arm);
+      lamp.add(box(0.55, 0.12, 0.28, metalMaterial, 0.55, 3.48, 0, 0.04));
+      lamp.add(box(0.45, 0.035, 0.22, windowMaterial, 0.55, 3.41, 0, 0.02));
+      const light = new THREE.SpotLight(0xffd59a, 35, 12, Math.PI / 3, 0.55, 1.4);
+      light.position.set(0.55, 3.4, 0);
+      light.target.position.set(0.55, 0, 0);
+      lamp.add(light, light.target);
+      neighborhood.add(lamp);
+    }
+
+    addStreetlight(3, 20);
+    addStreetlight(-3, 30);
+    addStreetlight(4, 34);
+
+    function addTree(x, z) {
+      neighborhood.add(cylinder(0.12, 0.16, 2.2, darkWoodMaterial, x, 1.1, z));
+      const branch = cylinder(0.04, 0.06, 1.2, darkWoodMaterial, x + 0.3, 1.8, z);
+      branch.rotation.z = -0.5;
+      neighborhood.add(branch);
+      const foliage = (radius, px, py, pz, sx, sy, sz) => {
+        const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(radius, 2), leafMaterial);
+        mesh.position.set(px, py, pz);
+        mesh.scale.set(sx, sy, sz);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        neighborhood.add(mesh);
+      };
+      foliage(0.85, x, 2.65, z, 1, 1.1, 1);
+      foliage(0.65, x + 0.45, 2.35, z + 0.2, 1, 0.9, 1);
+      foliage(0.6, x - 0.4, 2.4, z - 0.25, 1, 1, 0.9);
+    }
+
+    addTree(4, 23);
+    addTree(-4, 31);
+    addTree(5, 35);
+
+    neighborhood.add(box(1.8, 0.12, 0.5, woodMaterial, 4, 0.55, 27));
+    neighborhood.add(box(0.12, 0.55, 0.45, metalMaterial, 3.3, 0.28, 27));
+    neighborhood.add(box(0.12, 0.55, 0.45, metalMaterial, 4.7, 0.28, 27));
+
+    const lowerElevator = createElevator(new THREE.Vector3(-2.5, 0, 16), Math.PI);
+    neighborhood.add(lowerElevator);
+
+    const restaurantInterior = new THREE.Group();
+    restaurantInterior.position.set(0, -8, 60);
+    scene.add(restaurantInterior);
+    restaurantInterior.add(box(10, 0.1, 8, floorMaterial, 0, -0.05, 0));
+    restaurantInterior.add(box(10, 0.1, 8, ceilingMaterial, 0, 3.25, 0));
+    restaurantInterior.add(box(0.1, 3.2, 8, wallMaterial, -5, 1.6, 0));
+    restaurantInterior.add(box(0.1, 3.2, 8, wallMaterial, 5, 1.6, 0));
+    restaurantInterior.add(box(10, 3.2, 0.1, wallMaterial, 0, 1.6, -4));
+    restaurantInterior.add(box(4.4, 3.2, 0.1, wallMaterial, -2.8, 1.6, 4));
+    restaurantInterior.add(box(4.4, 3.2, 0.1, wallMaterial, 2.8, 1.6, 4));
+    restaurantInterior.add(box(1.2, 1, 0.1, wallMaterial, 0, 2.7, 4));
+    restaurantInterior.add(box(4.2, 0.9, 0.8, woodMaterial, 0, 0.45, -2.5));
+    restaurantInterior.add(box(4.2, 0.08, 0.9, darkWoodMaterial, 0, 0.94, -2.5));
+    addLabel(restaurantInterior, 'LOKANTA', 0, 2.4, -3.94, 0, 2.4, 0.6, '#7b2f3a');
+
+    const restaurantExit = new THREE.Group();
+    restaurantExit.position.set(0, 0, 3.9);
+    restaurantExit.add(box(1.1, 2.2, 0.08, darkWoodMaterial, 0, 1.1, 0, 0.02));
+    restaurantExit.add(sphere(0.045, metalMaterial, 0.38, 1.05, -0.06));
+    restaurantInterior.add(restaurantExit);
+
+    const cashRegister = new THREE.Group();
+    cashRegister.position.set(-0.8, 0.98, -2.5);
+    cashRegister.add(box(0.45, 0.25, 0.35, blackMaterial, 0, 0.125, 0, 0.02));
+    cashRegister.add(box(0.3, 0.12, 0.02, windowMaterial, 0, 0.18, 0.19));
+    restaurantInterior.add(cashRegister);
+
+    const restaurantComputer = new THREE.Group();
+    restaurantComputer.position.set(0.8, 0.98, -2.5);
+    const restaurantScreenMaterial = new THREE.MeshStandardMaterial({ map: computerTexture, color: 0xffffff, emissive: 0x60a5fa, emissiveIntensity: 0.65, roughness: 0.25 });
+    restaurantComputer.add(box(0.24, 0.03, 0.16, blackMaterial, 0, 0.015, 0));
+    restaurantComputer.add(box(0.05, 0.18, 0.05, metalMaterial, 0, 0.1, 0));
+    restaurantComputer.add(box(0.55, 0.35, 0.05, blackMaterial, 0, 0.35, 0, 0.02));
+    const restaurantScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.47, 0.28), restaurantScreenMaterial);
+    restaurantScreen.position.set(0, 0.35, 0.03);
+    restaurantComputer.add(restaurantScreen);
+    restaurantComputer.add(box(0.42, 0.025, 0.15, blackMaterial, 0, 0.02, 0.28, 0.01));
+    restaurantInterior.add(restaurantComputer);
+
+    const restaurantTables = [];
+    [[-2.5, 0.5], [2.5, 0.5], [0, 1.8]].forEach(([x, z]) => {
+      const table = new THREE.Group();
+      table.position.set(x, 0, z);
+      table.add(box(1.2, 0.08, 0.8, woodMaterial, 0, 0.75, 0, 0.04));
+      table.add(box(1.24, 0.03, 0.84, darkWoodMaterial, 0, 0.70, 0, 0.01));
+      table.add(box(0.08, 0.75, 0.08, darkWoodMaterial, -0.48, 0.375, -0.3));
+      table.add(box(0.08, 0.75, 0.08, darkWoodMaterial, 0.48, 0.375, -0.3));
+      table.add(box(0.08, 0.75, 0.08, darkWoodMaterial, -0.48, 0.375, 0.3));
+      table.add(box(0.08, 0.75, 0.08, darkWoodMaterial, 0.48, 0.375, 0.3));
+      table.add(box(1, 0.06, 0.06, darkWoodMaterial, 0, 0.25, 0));
+      [-0.48, 0.48].forEach((x) => [-0.3, 0.3].forEach((z) => table.add(cylinder(0.055, 0.055, 0.04, metalMaterial, x, 0.02, z))));
+      table.visible = false;
+      restaurantInterior.add(table);
+      restaurantTables.push(table);
+    });
+
+    const restaurantChairs = [];
+    [[-3.3, 0.5], [-1.7, 0.5], [-2.5, -0.4], [-2.5, 1.4], [3.3, 0.5], [1.7, 0.5]].forEach(([x, z]) => {
+      const chair = new THREE.Group();
+      chair.position.set(x, 0, z);
+      chair.add(box(0.5, 0.07, 0.5, fabricMaterial, 0, 0.45, 0, 0.04));
+      chair.add(box(0.42, 0.04, 0.42, fabricMaterial, 0, 0.50, 0, 0.02));
+      chair.add(box(0.5, 0.55, 0.07, fabricMaterial, 0, 0.75, 0.22, 0.04));
+      chair.add(box(0.06, 0.06, 0.5, darkWoodMaterial, -0.28, 0.65, 0));
+      chair.add(box(0.06, 0.06, 0.5, darkWoodMaterial, 0.28, 0.65, 0));
+      chair.add(box(0.06, 0.45, 0.06, darkWoodMaterial, -0.2, 0.225, -0.2));
+      chair.add(box(0.06, 0.45, 0.06, darkWoodMaterial, 0.2, 0.225, -0.2));
+      chair.add(box(0.06, 0.45, 0.06, darkWoodMaterial, -0.2, 0.225, 0.2));
+      chair.add(box(0.06, 0.45, 0.06, darkWoodMaterial, 0.2, 0.225, 0.2));
+      [-0.2, 0.2].forEach((x) => [-0.2, 0.2].forEach((z) => chair.add(cylinder(0.04, 0.04, 0.03, metalMaterial, x, 0.015, z))));
+      chair.visible = false;
+      restaurantInterior.add(chair);
+      restaurantChairs.push(chair);
+    });
+
+    const stove = new THREE.Group();
+    stove.position.set(3.8, 0, -2.5);
+    stove.add(box(0.8, 0.9, 0.7, blackMaterial, 0, 0.45, 0, 0.02));
+    stove.add(cylinder(0.16, 0.16, 0.03, metalMaterial, -0.18, 0.92, 0));
+    stove.add(cylinder(0.16, 0.16, 0.03, metalMaterial, 0.18, 0.92, 0));
+    stove.visible = false;
+    restaurantInterior.add(stove);
+
+    const prepStation = new THREE.Group();
+    prepStation.position.set(-3.8, 0, -2.5);
+    prepStation.add(box(0.9, 0.9, 0.7, woodMaterial, 0, 0.45, 0, 0.02));
+    prepStation.add(box(0.5, 0.04, 0.35, metalMaterial, 0, 0.92, 0));
+    prepStation.visible = false;
+    restaurantInterior.add(prepStation);
+
+    const restaurantLight = new THREE.PointLight(0xffd59a, 14, 10, 2);
+    restaurantLight.position.set(0, 2.8, 0);
+    restaurantInterior.add(restaurantLight);
+
+    let lampOn = true;
+    let ceilingOn = true;
+    let radioOn = false;
+    let bookOpen = false;
+    let computerOn = false;
+    let doorOpen = false;
+    let doorUnlocked = false;
+    let currentArea = 'room';
+    let transitioning = false;
+    let day = 1;
+    let budget = 6000;
+    let cookingXP = 0;
+    let shopOpen = false;
+    let adActive = false;
+    let purchasedTables = 0;
+    let purchasedChairs = 0;
+    let purchasedEquipment = 0;
+    let uiOpen = false;
+    let mapExpanded = false;
+    let customerTimer = 6;
+    let cookingSession = null;
+    const inventory = { domates: 0, sebze: 0, un: 0, peynir: 0, balik: 0 };
+    const recipes = [
+      { id: 'corba', name: 'Domates Çorbası', price: 180, level: 1, ingredients: { domates: 2 } },
+      { id: 'tost', name: 'Peynirli Tost', price: 200, level: 1, ingredients: { un: 1, peynir: 1 } },
+      { id: 'sote', name: 'Sebze Sote', price: 190, level: 1, ingredients: { sebze: 2 } },
+      { id: 'manti', name: 'Mantı', price: 280, level: 2, ingredients: { un: 2, peynir: 1 } },
+      { id: 'balik', name: 'Balık Izgara', price: 320, level: 3, ingredients: { balik: 1, sebze: 1 } }
+    ];
+    const cookedDishes = {};
+    recipes.forEach((recipe) => { cookedDishes[recipe.id] = 0; });
+    const customers = [];
+    let sitting = false;
+    let carried = null;
+    let locked = false;
+    let yaw = 0;
+    let pitch = -0.04;
+    let bob = 0;
+    let hoveredRoot = null;
+    let hoverBox = null;
+    let toastTimer = null;
+    const playerPosition = new THREE.Vector3(0, 0, 2.15);
+    const savedPosition = new THREE.Vector3();
+    let savedYaw = 0;
+    let savedPitch = 0;
+    const keysDown = {};
+    const interactiveMeshes = [];
+    const raycaster = new THREE.Raycaster();
+    raycaster.far = 3.4;
+    const screenCenter = new THREE.Vector2(0, 0);
+    const obstacles = [
+      { minX: -3.65, maxX: -1.15, minZ: -2.85, maxZ: -1.85 },
+      { minX: 3.35, maxX: 4, minZ: -2.3, maxZ: -0.1 },
+      { minX: -2.85, maxX: -1.95, minZ: -1.65, maxZ: -0.85 },
+      { minX: 2.7, maxX: 3.5, minZ: 1.7, maxZ: 2.5 }
+    ];
+    const outsideObstacles = [
+      { minX: -3.75, maxX: -3.55, minZ: 7.8, maxZ: 10.2 },
+      { minX: -1.45, maxX: -1.25, minZ: 7.8, maxZ: 10.2 },
+      { minX: -3.75, maxX: -1.25, minZ: 10.05, maxZ: 10.3 }
+    ];
+    const neighborhoodObstacles = [
+      { minX: -12, maxX: -6, minZ: 21, maxZ: 27 },
+      { minX: 6, maxX: 12, minZ: 21, maxZ: 27 },
+      { minX: -12, maxX: -6, minZ: 31.5, maxZ: 36.5 },
+      { minX: 6, maxX: 12, minZ: 31.5, maxZ: 36.5 },
+      { minX: -3.75, maxX: -3.55, minZ: 14.8, maxZ: 17.2 },
+      { minX: -1.45, maxX: -1.25, minZ: 14.8, maxZ: 17.2 },
+      { minX: -3.75, maxX: -1.25, minZ: 14.7, maxZ: 14.95 },
+      { minX: 3.3, maxX: 4.7, minZ: 22.3, maxZ: 23.7 },
+      { minX: -4.7, maxX: -3.3, minZ: 30.3, maxZ: 31.7 }
+    ];
+    const restaurantObstacles = [
+      { minX: -2.1, maxX: 2.1, minZ: 57.05, maxZ: 57.95 }
+    ];
+
+    function showToast(message) {
+      toastElement.textContent = message;
+      toastElement.classList.add('visible');
+      window.clearTimeout(toastTimer);
+      toastTimer = window.setTimeout(() => toastElement.classList.remove('visible'), 2200);
+    }
+
+    function updateStatus() {
+      statusElement.textContent = `Gün ${day} · Bütçe ₺${budget.toLocaleString('tr-TR')}${shopOpen ? ' · Lokanta açık' : ''}${adActive ? ' · Reklam aktif' : ''}`;
+    }
+
+    function getCookingLevel() {
+      return 1 + Math.floor(cookingXP / 3);
+    }
+
+    function openMenu(title, text, buttons, extraHtml = '') {
+      uiOpen = true;
+      menuTitle.textContent = title;
+      menuText.textContent = text;
+      menuExtra.innerHTML = extraHtml;
+      menuButtons.replaceChildren();
+      buttons.forEach((button) => {
+        const element = document.createElement('button');
+        element.type = 'button';
+        element.textContent = button.label;
+        element.disabled = Boolean(button.disabled);
+        element.addEventListener('click', button.action);
+        menuButtons.appendChild(element);
+      });
+      menuElement.classList.remove('hidden');
+      if (document.pointerLockElement) document.exitPointerLock();
+    }
+
+    function closeMenu() {
+      uiOpen = false;
+      cookingSession = null;
+      menuElement.classList.add('hidden');
+      menuExtra.innerHTML = '';
+      if (!locked) renderer.domElement.requestPointerLock();
+    }
+
+    function openDialogue(npc) {
+      const buttons = npc.ingredients.map((id) => {
+        const item = ingredientCatalog[id];
+        return {
+          label: `${item.name} al · ₺${item.price}`,
+          disabled: budget < item.price,
+          action: () => buyIngredient(npc, id)
+        };
+      });
+      buttons.push({ label: 'Devam et', action: () => {
+        npc.lineIndex = (npc.lineIndex + 1) % npc.lines.length;
+        openDialogue(npc);
+      } });
+      buttons.push({ label: 'Kapat', action: closeMenu });
+      const text = `${npc.lines[npc.lineIndex % npc.lines.length]}\nBütçe: ₺${budget.toLocaleString('tr-TR')}`;
+      openMenu(`${npc.name} · ${npc.role}`, text, buttons);
+    }
+
+    function buyIngredient(npc, id) {
+      const item = ingredientCatalog[id];
+      if (budget < item.price) {
+        showToast('Bütçe yetersiz.');
+        return;
+      }
+      budget -= item.price;
+      inventory[id] += 1;
+      updateStatus();
+      showToast(`${item.name} alındı.`);
+      openDialogue(npc);
+    }
+
+    function buyRestaurantItem(type) {
+      if (type === 'table' && purchasedTables < 3 && budget >= 300) {
+        budget -= 300;
+        purchasedTables += 1;
+        restaurantTables[purchasedTables - 1].visible = true;
+        showToast('Yeni masa eklendi.');
+      } else if (type === 'chair' && purchasedChairs < 6 && budget >= 150) {
+        budget -= 150;
+        purchasedChairs += 1;
+        restaurantChairs[purchasedChairs - 1].visible = true;
+        showToast('Yeni sandalye eklendi.');
+      } else if (type === 'equipment' && purchasedEquipment < 2 && budget >= 800) {
+        budget -= 800;
+        purchasedEquipment += 1;
+        stove.visible = purchasedEquipment >= 1;
+        prepStation.visible = purchasedEquipment >= 2;
+        showToast('Yeni araç gereç eklendi.');
+      }
+      updateStatus();
+      openShopMenu();
+    }
+
+    function openShopMenu() {
+      const buttons = [
+        { label: `Masa al · ₺300 (${purchasedTables}/3)`, disabled: purchasedTables >= 3 || budget < 300, action: () => buyRestaurantItem('table') },
+        { label: `Sandalye al · ₺150 (${purchasedChairs}/6)`, disabled: purchasedChairs >= 6 || budget < 150, action: () => buyRestaurantItem('chair') },
+        { label: `Araç gereç al · ₺800 (${purchasedEquipment}/2)`, disabled: purchasedEquipment >= 2 || budget < 800, action: () => buyRestaurantItem('equipment') },
+        { label: shopOpen ? 'Lokantayı kapat' : 'Lokantayı aç', action: () => {
+          shopOpen = !shopOpen;
+          customerTimer = 3;
+          updateStatus();
+          openShopMenu();
+        } },
+        { label: `Reklam ver · ₺500${adActive ? ' (aktif)' : ''}`, disabled: adActive || budget < 500, action: () => {
+          budget -= 500;
+          adActive = true;
+          updateStatus();
+          showToast('Reklam verildi. Müşteri yoğunluğu arttı.');
+          openShopMenu();
+        } },
+        { label: `Günü bitir · Gün ${day + 1}`, action: () => {
+          day += 1;
+          adActive = false;
+          updateStatus();
+          showToast(`Gün ${day} başladı.`);
+          openShopMenu();
+        } },
+        { label: 'Kapat', action: closeMenu }
+      ];
+      const readyDishes = recipes.filter((recipe) => cookedDishes[recipe.id] > 0).map((recipe) => `${recipe.name} ×${cookedDishes[recipe.id]}`).join(', ') || 'yok';
+      const text = `Gün ${day} · Bütçe ₺${budget.toLocaleString('tr-TR')} · Masa ${purchasedTables}/3 · Sandalye ${purchasedChairs}/6 · Araç ${purchasedEquipment}/2\nHazır yemek: ${readyDishes}\nMalzemeler bilgisayardan satılmaz. Ayşe, Mehmet ve Zeynep’ten mahalleliden alabilirsiniz.`;
+      openMenu('Lokanta Bilgisayarı', text, buttons);
+    }
+
+    function enterRestaurant() {
+      if (transitioning) return;
+      transitioning = true;
+      setHovered(null);
+      fadeElement.classList.add('active');
+      showToast('Lokantaya giriliyor...');
+      window.setTimeout(() => {
+        currentArea = 'restaurant';
+        playerPosition.set(0, -8, 62.8);
+        yaw = 0;
+        pitch = -0.04;
+        fadeElement.classList.remove('active');
+        transitioning = false;
+        showToast('Lokanta içi. Kasa bilgisayarından yönetim yapabilirsiniz.');
+      }, 650);
+    }
+
+    function exitRestaurant() {
+      if (transitioning) return;
+      transitioning = true;
+      setHovered(null);
+      fadeElement.classList.add('active');
+      showToast('Mahalleye çıkılıyor...');
+      window.setTimeout(() => {
+        currentArea = 'neighborhood';
+        playerPosition.set(-9, -4, 19.5);
+        yaw = Math.PI;
+        pitch = -0.04;
+        fadeElement.classList.remove('active');
+        transitioning = false;
+        showToast('Mahallede. Dükkanları ve mahallelileri keşfedebilirsiniz.');
+      }, 650);
+    }
+
+    const mapShops = [
+      { name: 'Lokanta', x: -9, z: 24, width: 6, depth: 6, color: '#7b2f3a' },
+      { name: 'Fırın', x: 9, z: 24, width: 6, depth: 6, color: '#304f6d' },
+      { name: 'Manav', x: -9, z: 34, width: 6, depth: 5, color: '#2f6257' },
+      { name: 'Market', x: 9, z: 34, width: 6, depth: 5, color: '#6b6338' }
+    ];
+
+    function drawMap() {
+      const width = mapCanvas.width;
+      const height = mapCanvas.height;
+      const toMap = (x, z) => ({ x: (x + 14) / 28 * width, y: (z - 14) / 24 * height });
+      mapContext.fillStyle = '#111827';
+      mapContext.fillRect(0, 0, width, height);
+      const roadStart = toMap(-3, 14);
+      const roadEnd = toMap(3, 38);
+      mapContext.fillStyle = '#374151';
+      mapContext.fillRect(roadStart.x, roadStart.y, roadEnd.x - roadStart.x, roadEnd.y - roadStart.y);
+      mapShops.forEach((shop) => {
+        const start = toMap(shop.x - shop.width / 2, shop.z - shop.depth / 2);
+        const shopWidth = shop.width / 28 * width;
+        const shopHeight = shop.depth / 24 * height;
+        mapContext.fillStyle = shop.color;
+        mapContext.fillRect(start.x, start.y, shopWidth, shopHeight);
+        mapContext.fillStyle = '#f8fafc';
+        mapContext.font = 'bold 14px sans-serif';
+        mapContext.textAlign = 'center';
+        mapContext.fillText(shop.name, start.x + shopWidth / 2, start.y + shopHeight / 2 + 5);
+      });
+      if (currentArea === 'neighborhood') {
+        const player = toMap(playerPosition.x, playerPosition.z);
+        mapContext.fillStyle = '#ffd166';
+        mapContext.beginPath();
+        mapContext.arc(player.x, player.y, 7, 0, Math.PI * 2);
+        mapContext.fill();
+      }
+    }
+
+    function updateMap() {
+      const visible = currentArea === 'neighborhood';
+      mapPanel.classList.toggle('visible', visible);
+      mapPanel.classList.toggle('expanded', mapExpanded);
+      if (visible) drawMap();
+    }
+
+    function isObjectVisible(object) {
+      let current = object;
+      while (current) {
+        if (!current.visible) return false;
+        current = current.parent;
+      }
+      return true;
+    }
+
+    function registerInteractive(root, data, area = 'room') {
+      root.userData.interaction = data;
+      root.traverse((child) => {
+        if (child.isMesh) {
+          child.userData.interactionRoot = root;
+          child.userData.area = area;
+          interactiveMeshes.push(child);
+        }
+      });
+    }
+
+    function setHovered(root) {
+      if (hoveredRoot === root) return;
+      hoveredRoot = root;
+      if (hoverBox) {
+        scene.remove(hoverBox);
+        hoverBox.geometry.dispose();
+        hoverBox.material.dispose();
+        hoverBox = null;
+      }
+      if (root) {
+        hoverBox = new THREE.BoxHelper(root, 0xffd166);
+        hoverBox.material.depthTest = false;
+        hoverBox.material.transparent = true;
+        hoverBox.material.opacity = 0.85;
+        scene.add(hoverBox);
+      }
+      crosshair.classList.toggle('active', Boolean(root));
+    }
+
+    function sit() {
+      if (sitting || currentArea !== 'room') return;
+      savedPosition.copy(playerPosition);
+      savedYaw = yaw;
+      savedPitch = pitch;
+      sitting = true;
+      playerPosition.set(-2.4, 0, -1.25);
+      yaw = 0;
+      pitch = -0.08;
+      showToast('Oturuyorsunuz. Kalkmak için E tuşuna basın.');
+    }
+
+    function stand() {
+      if (!sitting) return;
+      sitting = false;
+      playerPosition.copy(savedPosition);
+      yaw = savedYaw;
+      pitch = savedPitch;
+      showToast('Ayağa kalktınız.');
+    }
+
+    function toggleCarry(root) {
+      if (carried === root) {
+        dropCarried();
+        return;
+      }
+      if (carried) dropCarried();
+      setHovered(null);
+      carried = root;
+      root.userData.baseScale = root.scale.clone();
+      root.parent.remove(root);
+      camera.add(root);
+      root.position.set(0.32, -0.24, -0.58);
+      root.rotation.set(0.15, 0, 0);
+      root.scale.setScalar(0.85);
+      showToast('Nesne alındı. Bırakmak için E tuşuna basın.');
+    }
+
+    function dropCarried() {
+      if (!carried) return;
+      const root = carried;
+      camera.remove(root);
+      scene.add(root);
+      if (root.userData.baseScale) root.scale.copy(root.userData.baseScale);
+      const direction = new THREE.Vector3();
+      camera.getWorldDirection(direction);
+      const dropPosition = camera.position.clone().add(direction.multiplyScalar(0.75));
+      const overDesk = currentArea === 'room' && dropPosition.x > -3.65 && dropPosition.x < -1.15 && dropPosition.z > -2.85 && dropPosition.z < -1.85;
+      const floorY = playerPosition.y + root.userData.floorY;
+      root.position.set(dropPosition.x, overDesk ? playerPosition.y + root.userData.deskY : floorY, dropPosition.z);
+      root.rotation.set(0, yaw, 0);
+      carried = null;
+      showToast('Nesne bırakıldı.');
+    }
+
+    function hasIngredients(recipe) {
+      return Object.entries(recipe.ingredients).every(([id, count]) => inventory[id] >= count);
+    }
+
+    function openCookingMenu() {
+      if (purchasedEquipment < 1) {
+        openMenu('Pişirme İstasyonu', 'Önce lokanta bilgisayarından araç gereç almalısınız.', [{ label: 'Kapat', action: closeMenu }]);
+        return;
+      }
+      const level = getCookingLevel();
+      const buttons = recipes.map((recipe) => {
+        const locked = recipe.level > level;
+        const missing = !hasIngredients(recipe);
+        return {
+          label: `${recipe.name}${locked ? ` · Seviye ${recipe.level}` : ''} · ₺${recipe.price}${missing && !locked ? ' · malzeme eksik' : ''}`,
+          disabled: locked || missing,
+          action: () => startCooking(recipe)
+        };
+      });
+      buttons.push({ label: 'Kapat', action: closeMenu });
+      const stock = Object.entries(inventory).map(([id, count]) => `${ingredientCatalog[id].name} ${count}`).join(' · ');
+      openMenu(`Pişirme · Seviye ${level}`, `Tarif seç. Malzemeleri bilgisayardan değil, mahalleliden almalısınız.\nEnvanter: ${stock}`, buttons);
+    }
+
+    function startCooking(recipe) {
+      cookingSession = { recipe, stage: 0, index: 0, clicks: 0, deadline: 0, timingStart: 0, sequence: ['Yıka', 'Doğra', 'Hazırla'] };
+      renderCookingStage();
+    }
+
+    function renderCookingStage() {
+      if (!cookingSession) return;
+      const recipe = cookingSession.recipe;
+      if (cookingSession.stage === 0) {
+        const buttons = ['Hazırla', 'Yıka', 'Doğra'].map((label) => ({ label, action: () => cookingSequenceClick(label) }));
+        buttons.push({ label: 'Vazgeç', action: closeMenu });
+        openMenu(`Pişirme · ${recipe.name}`, `1/3 Malzemeleri sırayla hazırla: ${cookingSession.sequence.join(' → ')}`, buttons);
+      } else if (cookingSession.stage === 1) {
+        const extra = '<div class="timing-bar"><div class="timing-zone"></div><div class="timing-marker" id="timingMarker"></div></div>';
+        openMenu(`Pişirme · ${recipe.name}`, '2/3 İşaret yeşil alandayken “Pişir”e tıkla.', [
+          { label: 'Pişir', action: cookingTimingCheck },
+          { label: 'Vazgeç', action: closeMenu }
+        ], extra);
+      } else {
+        openMenu(`Pişirme · ${recipe.name}`, `3/3 Servis butonuna 5 kez tıkla (${cookingSession.clicks}/5).`, [
+          { label: `Servis et (${cookingSession.clicks}/5)`, action: cookingServeClick },
+          { label: 'Vazgeç', action: closeMenu }
+        ]);
+      }
+    }
+
+    function cookingSequenceClick(label) {
+      if (!cookingSession || cookingSession.stage !== 0) return;
+      if (label === cookingSession.sequence[cookingSession.index]) {
+        cookingSession.index += 1;
+        if (cookingSession.index >= cookingSession.sequence.length) {
+          cookingSession.stage = 1;
+          cookingSession.timingStart = performance.now();
+        }
+      } else {
+        cookingSession.index = 0;
+        showToast('Sıra bozuldu, baştan hazırla.');
+      }
+      renderCookingStage();
+    }
+
+    function cookingTimingCheck() {
+      if (!cookingSession || cookingSession.stage !== 1) return;
+      const position = (Math.sin((performance.now() - cookingSession.timingStart) / 450) + 1) / 2;
+      if (position >= 0.35 && position <= 0.65) {
+        cookingSession.stage = 2;
+        cookingSession.clicks = 0;
+        cookingSession.deadline = performance.now() + 5000;
+      } else {
+        cookingSession.timingStart = performance.now();
+        showToast('Zamanlama tutmadı, tekrar dene.');
+      }
+      renderCookingStage();
+    }
+
+    function cookingServeClick() {
+      if (!cookingSession || cookingSession.stage !== 2) return;
+      cookingSession.clicks += 1;
+      if (cookingSession.clicks >= 5) {
+        completeCooking();
+      } else {
+        renderCookingStage();
+      }
+    }
+
+    function completeCooking() {
+      if (!cookingSession) return;
+      const recipe = cookingSession.recipe;
+      if (!hasIngredients(recipe)) {
+        showToast('Malzeme eksik olduğu için yemek tamamlanamadı.');
+        closeMenu();
+        return;
+      }
+      const previousLevel = getCookingLevel();
+      Object.entries(recipe.ingredients).forEach(([id, count]) => { inventory[id] -= count; });
+      cookedDishes[recipe.id] += 1;
+      cookingXP += 1;
+      const newLevel = getCookingLevel();
+      const unlocked = newLevel > previousLevel ? recipes.filter((item) => item.level === newLevel) : [];
+      closeMenu();
+      updateStatus();
+      showToast(`${recipe.name} hazırlandı.${unlocked.length ? ` Yeni tarif: ${unlocked.map((item) => item.name).join(', ')}` : ''}`);
+    }
+
+    function createCustomer() {
+      if (customers.length >= 6) return;
+      const availableRecipes = recipes.filter((recipe) => recipe.level <= getCookingLevel());
+      const recipe = availableRecipes[Math.floor(Math.random() * availableRecipes.length)];
+      const group = createPerson([0x7f3f3f, 0x304f6d, 0x6b6338, 0x4d3b63][customers.length % 4]);
+      group.position.set(0, 0, 3.2);
+      restaurantInterior.add(group);
+      customers.push({ group, recipe, timer: 6, target: new THREE.Vector3((Math.random() - 0.5) * 4, 0, 0.5) });
+      showToast(`Müşteri geldi: ${recipe.name} istiyor.`);
+    }
+
+    function updateCustomers(delta) {
+      if (!shopOpen || currentArea !== 'restaurant' || uiOpen) return;
+      customerTimer -= delta;
+      if (customerTimer <= 0) {
+        createCustomer();
+        customerTimer = Math.max(3, 10 / (1 + (adActive ? 0.8 : 0) + (getCookingLevel() - 1) * 0.15));
+      }
+      for (let index = customers.length - 1; index >= 0; index -= 1) {
+        const customer = customers[index];
+        customer.timer -= delta;
+        customer.group.position.lerp(customer.target, Math.min(1, delta * 2));
+        if (customer.timer <= 0 && cookedDishes[customer.recipe.id] > 0) {
+          cookedDishes[customer.recipe.id] -= 1;
+          budget += customer.recipe.price;
+          updateStatus();
+          showToast(`Müşteri ${customer.recipe.name} aldı · +₺${customer.recipe.price}`);
+          restaurantInterior.remove(customer.group);
+          customers.splice(index, 1);
+        } else if (customer.timer <= -4) {
+          showToast('Müşteri yemek olmadığı için ayrıldı.');
+          restaurantInterior.remove(customer.group);
+          customers.splice(index, 1);
+        }
+      }
+    }
+
+    function updateCookingMinigame() {
+      if (!uiOpen || !cookingSession) return;
+      if (cookingSession.stage === 1) {
+        const marker = document.getElementById('timingMarker');
+        if (marker) {
+          const position = (Math.sin((performance.now() - cookingSession.timingStart) / 450) + 1) / 2;
+          marker.style.left = `${position * 100}%`;
+        }
+      }
+      if (cookingSession.stage === 2 && performance.now() > cookingSession.deadline) {
+        cookingSession.clicks = 0;
+        cookingSession.deadline = performance.now() + 5000;
+        showToast('Servis süresi doldu, tekrar dene.');
+        renderCookingStage();
+      }
+    }
+
+    function rideElevator(direction) {
+      if (transitioning) return;
+      const goingDown = currentArea === 'outside' && direction === 'down';
+      const goingUp = currentArea === 'neighborhood' && direction === 'up';
+      if (!goingDown && !goingUp) return;
+      transitioning = true;
+      setHovered(null);
+      fadeElement.classList.add('active');
+      showToast(goingDown ? 'Asansör mahalleye iniyor...' : 'Asansör dışarı çıkıyor...');
+      window.setTimeout(() => {
+        if (goingDown) {
+          currentArea = 'neighborhood';
+          playerPosition.set(-2.5, -4, 18);
+          yaw = Math.PI;
+        } else {
+          currentArea = 'outside';
+          playerPosition.set(-2.5, 0, 7.2);
+          yaw = 0;
+        }
+        pitch = -0.04;
+        fadeElement.classList.remove('active');
+        transitioning = false;
+        showToast(goingDown ? 'Mahallede. Asansör ile yukarı çıkabilirsiniz.' : 'Dışarıdasınız. Odaya dönebilirsiniz.');
+      }, 650);
+    }
+
+    registerInteractive(chair, { label: () => sitting ? 'Kalk' : 'Sandalyeye otur', action: () => sitting ? stand() : sit() });
+    registerInteractive(lamp, { label: () => lampOn ? 'Lambayı kapat' : 'Lambayı aç', action: () => {
+      lampOn = !lampOn;
+      lampLight.visible = lampOn;
+      bulbMaterial.emissiveIntensity = lampOn ? 2.5 : 0;
+      showToast(lampOn ? 'Lamba açıldı.' : 'Lamba kapatıldı.');
+    } });
+    registerInteractive(book, { label: () => bookOpen ? 'Kitabı kapat' : 'Kitabı aç', action: () => {
+      bookOpen = !bookOpen;
+      showToast(bookOpen ? 'Kitap açıldı.' : 'Kitap kapatıldı.');
+    } });
+    registerInteractive(computer, { label: () => computerOn ? 'Bilgisayarı kapat' : 'Bilgisayarı aç', action: () => {
+      computerOn = !computerOn;
+      computerScreenMaterial.emissiveIntensity = computerOn ? 0.65 : 0;
+      computerScreenMaterial.color.set(computerOn ? 0xffffff : 0x111827);
+      computerLedMaterial.emissiveIntensity = computerOn ? 2 : 0;
+      showToast(computerOn ? 'Bilgisayar açıldı. İleride kullanılacak.' : 'Bilgisayar kapatıldı.');
+    } });
+    registerInteractive(mug, { label: () => carried === mug ? 'Kahveyi bırak' : 'Kahveyi al', action: () => toggleCarry(mug) });
+    registerInteractive(keys, { label: () => carried === keys ? 'Anahtarları bırak' : 'Anahtarları al', action: () => toggleCarry(keys) });
+    registerInteractive(remote, { label: () => carried === remote ? 'Kumandayı bırak' : 'Kumandayı al', action: () => toggleCarry(remote) });
+    registerInteractive(radio, { label: () => radioOn ? 'Radyoyu kapat' : 'Radyoyu aç', action: () => {
+      radioOn = !radioOn;
+      radioDisplayMaterial.emissiveIntensity = radioOn ? 2.4 : 0;
+      showToast(radioOn ? 'Radyo açıldı: 98.4 FM' : 'Radyo kapatıldı.');
+    } });
+    registerInteractive(lightSwitch, { label: () => ceilingOn ? 'Tavan ışığını kapat' : 'Tavan ışığını aç', action: () => {
+      ceilingOn = !ceilingOn;
+      ceilingLight.visible = ceilingOn;
+      ceilingBulbMaterial.emissiveIntensity = ceilingOn ? 2.2 : 0;
+      showToast(ceilingOn ? 'Tavan ışığı açıldı.' : 'Tavan ışığı kapatıldı.');
+    } });
+    registerInteractive(door, { label: () => doorOpen ? 'Kapıyı kapat' : carried === keys ? 'Anahtarla kapıyı aç' : 'Kapıyı dene', action: () => {
+      if (doorOpen) {
+        doorOpen = false;
+        showToast('Kapı kapatıldı.');
+        return;
+      }
+      if (!doorUnlocked && carried !== keys) {
+        showToast('Kapı kilitli. Masadaki anahtarı almalısınız.');
+        return;
+      }
+      doorUnlocked = true;
+      doorOpen = true;
+      showToast('Anahtar döndü. Kapı açıldı; dışarı çıkabilirsiniz.');
+    } });
+    registerInteractive(restaurantDoor, { label: () => 'Lokantaya gir', action: enterRestaurant }, 'neighborhood');
+    registerInteractive(cashRegister, { label: () => 'Kasayı kontrol et', action: () => showToast(`Gün ${day} · Bütçe ₺${budget.toLocaleString('tr-TR')}`) }, 'restaurant');
+    registerInteractive(restaurantComputer, { label: () => 'Lokanta bilgisayarını aç', action: openShopMenu }, 'restaurant');
+    registerInteractive(stove, { label: () => 'Yemek yap', action: openCookingMenu }, 'restaurant');
+    registerInteractive(prepStation, { label: () => 'Hazırlık yap', action: openCookingMenu }, 'restaurant');
+    registerInteractive(restaurantExit, { label: () => 'Mahalleye çık', action: exitRestaurant }, 'restaurant');
+    npcs.forEach((npc) => registerInteractive(npc.group, { label: () => `${npc.name} ile konuş`, action: () => openDialogue(npc) }, 'neighborhood'));
+    registerInteractive(upperElevator, { label: () => 'Asansör ile aşağı in', action: () => rideElevator('down') }, 'outside');
+    registerInteractive(lowerElevator, { label: () => 'Asansör ile yukarı çık', action: () => rideElevator('up') }, 'neighborhood');
+    mug.userData.floorY = 0.02;
+    mug.userData.deskY = 0.82;
+    keys.userData.floorY = 0.02;
+    keys.userData.deskY = 0.83;
+    remote.userData.floorY = 0.02;
+    remote.userData.deskY = 0.82;
+
+    function inDoorway(x) {
+      return x > -2.95 && x < -2.05;
+    }
+
+    function collides(x, z) {
+      if (currentArea === 'room') {
+        if (x < -3.65 || x > 3.65 || z < -2.65) return true;
+        if (z > 2.65 && (!doorOpen || !inDoorway(x) || z > 3.45)) return true;
+        return obstacles.some((obstacle) => x > obstacle.minX && x < obstacle.maxX && z > obstacle.minZ && z < obstacle.maxZ);
+      }
+      if (currentArea === 'outside') {
+        if (x < -7.4 || x > 7.4 || z < 2.65 || z > 12.4) return true;
+        if (z < 3.15 && (!doorOpen || !inDoorway(x))) return true;
+        return outsideObstacles.some((obstacle) => x > obstacle.minX && x < obstacle.maxX && z > obstacle.minZ && z < obstacle.maxZ);
+      }
+      if (currentArea === 'neighborhood') {
+        if (x < -14.4 || x > 14.4 || z < 14.4 || z > 37.6) return true;
+        return neighborhoodObstacles.some((obstacle) => x > obstacle.minX && x < obstacle.maxX && z > obstacle.minZ && z < obstacle.maxZ);
+      }
+      if (currentArea === 'restaurant') {
+        if (x < -4.6 || x > 4.6 || z < 56.4 || z > 63.6) return true;
+        return restaurantObstacles.some((obstacle) => x > obstacle.minX && x < obstacle.maxX && z > obstacle.minZ && z < obstacle.maxZ);
+      }
+      return true;
+    }
+
+    function updateAreaTransition() {
+      if (currentArea === 'room' && playerPosition.z > 3.05 && doorOpen && inDoorway(playerPosition.x)) {
+        currentArea = 'outside';
+        playerPosition.z = 3.25;
+        showToast('Dışarıdasınız. Asansöre gidebilirsiniz.');
+      } else if (currentArea === 'outside' && playerPosition.z < 2.95 && doorOpen && inDoorway(playerPosition.x)) {
+        currentArea = 'room';
+        playerPosition.z = 2.55;
+        showToast('Odasınız.');
+      }
+    }
+
+    function updateMovement(delta) {
+      if (transitioning) {
+        camera.rotation.set(pitch, yaw, 0);
+        return;
+      }
+      if (!sitting && locked && !uiOpen) {
+        const forwardAmount = (keysDown.KeyW || keysDown.ArrowUp ? 1 : 0) - (keysDown.KeyS || keysDown.ArrowDown ? 1 : 0);
+        const rightAmount = (keysDown.KeyD || keysDown.ArrowRight ? 1 : 0) - (keysDown.KeyA || keysDown.ArrowLeft ? 1 : 0);
+        const moving = forwardAmount !== 0 || rightAmount !== 0;
+        if (moving) {
+          const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+          const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+          const direction = forward.multiplyScalar(forwardAmount).add(right.multiplyScalar(rightAmount)).normalize();
+          const speed = keysDown.ShiftLeft || keysDown.ShiftRight ? 3.6 : 2.35;
+          const distance = speed * delta;
+          const nextX = playerPosition.x + direction.x * distance;
+          const nextZ = playerPosition.z + direction.z * distance;
+          if (!collides(nextX, playerPosition.z)) playerPosition.x = nextX;
+          if (!collides(playerPosition.x, nextZ)) playerPosition.z = nextZ;
+          bob += delta * 11;
+        }
+        updateAreaTransition();
+        const height = playerPosition.y + 1.65 + (moving ? Math.sin(bob) * 0.018 : 0);
+        camera.position.set(playerPosition.x, height, playerPosition.z);
+      } else if (sitting) {
+        camera.position.set(playerPosition.x, playerPosition.y + 1.15, playerPosition.z);
+      }
+      camera.rotation.set(pitch, yaw, 0);
+    }
+
+    function updateInteraction() {
+      if (!locked || transitioning || uiOpen) {
+        setHovered(null);
+        promptElement.classList.remove('visible');
+        return;
+      }
+      scene.updateMatrixWorld();
+      raycaster.setFromCamera(screenCenter, camera);
+      const hits = raycaster.intersectObjects(interactiveMeshes, false);
+      const hit = hits.find((item) => item.object.userData.area === currentArea && item.object.userData.interactionRoot !== carried && isObjectVisible(item.object));
+      const root = hit ? hit.object.userData.interactionRoot : null;
+      setHovered(root);
+      if (hoverBox) hoverBox.update();
+      let text = '';
+      const keyOpensDoor = carried === keys && root === door && !doorOpen;
+      if (keyOpensDoor) {
+        text = '[E] Anahtarla kapıyı aç';
+      } else if (carried) {
+        text = '[E] Nesneyi bırak';
+      } else if (root) {
+        const label = root.userData.interaction.label;
+        text = `[E] ${typeof label === 'function' ? label() : label}`;
+      } else if (sitting) {
+        text = '[E] Kalk';
+      }
+      promptElement.textContent = text;
+      promptElement.classList.toggle('visible', Boolean(text));
+    }
+
+    startButton.addEventListener('click', () => renderer.domElement.requestPointerLock());
+    document.addEventListener('pointerlockchange', () => {
+      locked = document.pointerLockElement === renderer.domElement;
+      overlay.classList.toggle('hidden', locked || uiOpen);
+      if (!locked) {
+        Object.keys(keysDown).forEach((key) => { keysDown[key] = false; });
+        setHovered(null);
+      }
+    });
+    document.addEventListener('mousemove', (event) => {
+      if (!locked) return;
+      yaw -= event.movementX * 0.0021;
+      pitch -= event.movementY * 0.0021;
+      pitch = THREE.MathUtils.clamp(pitch, -1.45, 1.45);
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.code === 'Escape' && uiOpen) {
+        closeMenu();
+        return;
+      }
+      if (uiOpen) return;
+      if (event.code === 'KeyM' && currentArea === 'neighborhood' && !event.repeat) {
+        mapExpanded = !mapExpanded;
+        updateMap();
+        return;
+      }
+      keysDown[event.code] = true;
+      if (event.code === 'KeyE' && locked && !event.repeat && !transitioning) {
+        const keyOpensDoor = carried === keys && hoveredRoot === door && !doorOpen;
+        if (keyOpensDoor) {
+          hoveredRoot.userData.interaction.action();
+        } else if (carried) {
+          dropCarried();
+        } else if (hoveredRoot) {
+          hoveredRoot.userData.interaction.action();
+        } else if (sitting) {
+          stand();
+        }
+      }
+    });
+    document.addEventListener('keyup', (event) => { keysDown[event.code] = false; });
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      composer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const delta = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.elapsedTime;
+      updateMovement(delta);
+      updateInteraction();
+      updateCustomers(delta);
+      updateCookingMinigame();
+      updateMap();
+      coverPivot.rotation.x = THREE.MathUtils.lerp(coverPivot.rotation.x, bookOpen ? 1.65 : 0, 1 - Math.exp(-8 * delta));
+      doorPanel.rotation.y = THREE.MathUtils.lerp(doorPanel.rotation.y, doorOpen ? -Math.PI / 2 : 0, 1 - Math.exp(-8 * delta));
+      if (lampOn) lampLight.intensity = 12 + Math.sin(elapsed * 3.2) * 0.25;
+      skyDome.position.copy(camera.position);
+      composer.render();
+    }
+    updateStatus();
+    animate();
+  </script>
+</body>
+</html>
