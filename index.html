@@ -8,7 +8,7 @@
     * { box-sizing: border-box; }
     html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #0b0f16; color: #f7f3ea; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
     #app, #app canvas { width: 100%; height: 100%; display: block; }
-    #hud { position: fixed; top: 20px; left: 20px; z-index: 4; pointer-events: none; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.65); }
+    #hud { position: fixed; bottom: 20px; left: 20px; z-index: 4; pointer-events: none; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.65); }
     #hud strong { display: block; font-size: 15px; letter-spacing: 0.02em; }
     #hud span { display: block; margin-top: 6px; color: rgba(255, 255, 255, 0.72); font-size: 12px; }
     #crosshair { position: fixed; left: 50%; top: 50%; z-index: 5; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border: 1px solid rgba(255, 255, 255, 0.85); border-radius: 50%; box-shadow: 0 0 8px rgba(0, 0, 0, 0.5); pointer-events: none; transition: transform 120ms ease, border-color 120ms ease; }
@@ -31,20 +31,38 @@
     button { width: 100%; padding: 14px 18px; border: 0; border-radius: 14px; background: #ffd166; color: #171207; font: inherit; font-weight: 800; cursor: pointer; transition: transform 120ms ease, background 120ms ease; }
     button:hover { transform: translateY(-1px); background: #ffdf8a; }
     button:focus-visible { outline: 3px solid rgba(255, 209, 102, 0.45); outline-offset: 3px; }
-    @media (max-width: 520px) { .panel { padding: 24px; } .controls { grid-template-columns: 1fr; } #hud span { max-width: 230px; line-height: 1.5; } }
+    #status { position: fixed; top: 20px; right: 20px; z-index: 12; padding: 10px 14px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 14px; background: rgba(8, 12, 18, 0.78); backdrop-filter: blur(10px); font-size: 13px; font-weight: 700; pointer-events: none; }
+    #mapPanel { position: fixed; top: 20px; left: 20px; z-index: 6; width: 180px; padding: 10px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 16px; background: rgba(8, 12, 18, 0.78); backdrop-filter: blur(10px); opacity: 0; pointer-events: none; transition: width 160ms ease, opacity 160ms ease; }
+    #mapPanel.visible { opacity: 1; }
+    #mapPanel.expanded { width: 300px; }
+    #mapCanvas { display: block; width: 100%; height: auto; border-radius: 10px; }
+    #mapLabel { margin-top: 7px; color: rgba(255, 255, 255, 0.75); font-size: 11px; text-align: center; }
+    #menu { position: fixed; inset: 0; z-index: 15; display: grid; place-items: center; padding: 24px; background: rgba(5, 8, 13, 0.72); backdrop-filter: blur(8px); }
+    #menu.hidden { display: none; }
+    .menu-panel { width: min(620px, 100%); max-height: 84vh; overflow: auto; }
+    #menuText { color: rgba(255, 255, 255, 0.76); line-height: 1.6; white-space: pre-line; }
+    #menuButtons { display: grid; gap: 10px; margin-top: 18px; }
+    #menuButtons button:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+    .timing-bar { position: relative; height: 18px; margin: 16px 0; overflow: hidden; border-radius: 999px; background: #1f2937; }
+    .timing-zone { position: absolute; inset: 0 auto 0 35%; width: 30%; background: rgba(74, 222, 128, 0.5); }
+    .timing-marker { position: absolute; top: -3px; left: 0; width: 4px; height: 24px; background: #ffd166; }
+    @media (max-width: 520px) { .panel { padding: 24px; } .controls { grid-template-columns: 1fr; } #hud span { max-width: 230px; line-height: 1.5; } #mapPanel { width: 140px; } #mapPanel.expanded { width: 220px; } }
   </style>
 </head>
 <body>
   <div id="app"></div>
-  <div id="hud"><strong>Birinci Şahıs Oda</strong><span>WASD hareket · Fare bakış · E etkileşim · Esc fareyi bırak</span></div>
+  <div id="hud"><strong>Birinci Şahıs Oda</strong><span>WASD hareket · Fare bakış · E etkileşim · M harita · Esc fareyi bırak</span></div>
+  <div id="status"></div>
   <div id="crosshair"></div>
+  <div id="mapPanel"><canvas id="mapCanvas" width="300" height="300"></canvas><div id="mapLabel">Mahalle Haritası · M</div></div>
   <div id="toast"></div>
   <div id="prompt"></div>
   <div id="overlay">
     <div class="panel">
       <p class="eyebrow">TEK ODA · İLK AŞAMA</p>
       <h1>Birinci Şahıs Oda</h1>
-      <p class="description">Odada dolaşabilir, masa bilgisayarıyla etkileşime girebilir, anahtarla kapıyı açıp dışarı çıkabilir ve asansörle mahalleye inebilirsin.</p>
+      <p class="description">Odada dolaşabilir, anahtarla kapıyı açıp dışarı çıkabilir ve asansörle mahalleye inebilirsin.</p>
+      <p class="description">İlk tarif önerileri: Domates Çorbası · Peynirli Tost · Sebze Sote</p>
       <div class="controls">
         <div class="control"><b>WASD</b> Hareket</div>
         <div class="control"><b>Fare</b> Bakış</div>
@@ -52,6 +70,14 @@
         <div class="control"><b>Shift</b> Hızlı yürüyüş</div>
       </div>
       <button id="start" type="button">Odaya gir</button>
+    </div>
+  </div>
+  <div id="menu" class="hidden">
+    <div class="panel menu-panel">
+      <h2 id="menuTitle"></h2>
+      <p id="menuText"></p>
+      <div id="menuExtra"></div>
+      <div id="menuButtons"></div>
     </div>
   </div>
   <div id="fade"></div>
@@ -75,6 +101,15 @@
     const toastElement = document.getElementById('toast');
     const crosshair = document.getElementById('crosshair');
     const fadeElement = document.getElementById('fade');
+    const statusElement = document.getElementById('status');
+    const mapPanel = document.getElementById('mapPanel');
+    const mapCanvas = document.getElementById('mapCanvas');
+    const mapContext = mapCanvas.getContext('2d');
+    const menuElement = document.getElementById('menu');
+    const menuTitle = document.getElementById('menuTitle');
+    const menuText = document.getElementById('menuText');
+    const menuExtra = document.getElementById('menuExtra');
+    const menuButtons = document.getElementById('menuButtons');
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -559,6 +594,46 @@
     const upperElevator = createElevator(new THREE.Vector3(-2.5, 0, 9), 0);
     exterior.add(upperElevator);
 
+    function makeLabelTexture(text, background = '#1f2937') {
+      return makeTexture(512, 128, (context, width, height) => {
+        context.fillStyle = background;
+        context.fillRect(0, 0, width, height);
+        context.fillStyle = '#f8fafc';
+        context.font = 'bold 54px sans-serif';
+        context.textAlign = 'center';
+        context.textBaseline = 'middle';
+        context.fillText(text, width / 2, height / 2);
+      });
+    }
+
+    function addLabel(parent, text, x, y, z, rotationY = 0, width = 2.4, height = 0.6, background) {
+      const label = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: makeLabelTexture(text, background), transparent: true, side: THREE.DoubleSide }));
+      label.position.set(x, y, z);
+      label.rotation.y = rotationY;
+      parent.add(label);
+      return label;
+    }
+
+    exterior.add(box(8, 6.4, 6, wallMaterial, 0, 6.4, 0));
+    exterior.add(box(8.4, 0.2, 6.4, darkWoodMaterial, 0, 9.7, 0));
+    [4.8, 7.6].forEach((y) => {
+      [-2.8, -0.8, 1.2, 3].forEach((x) => {
+        exterior.add(box(1.1, 1.2, 0.05, windowMaterial, x, y, 3.06));
+        exterior.add(box(1.4, 0.08, 0.5, darkWoodMaterial, x, y - 0.72, 3.35));
+      });
+    });
+    exterior.add(box(8, 0.15, 4, ceilingMaterial, 0, 3.25, 5));
+    exterior.add(box(0.18, 3.2, 0.18, metalMaterial, -3.8, 1.6, 6.8));
+    exterior.add(box(0.18, 3.2, 0.18, metalMaterial, 3.8, 1.6, 6.8));
+    [0.5, 2.5].forEach((x) => {
+      exterior.add(box(1, 2.1, 0.08, darkWoodMaterial, x, 1.05, 3.18));
+      exterior.add(sphere(0.045, metalMaterial, x + 0.35, 1.05, 3.25));
+    });
+    addLabel(exterior, 'APARTMAN 12', -2.5, 2.65, 3.18, 0, 2.2, 0.5, '#374151');
+    const lobbyLight = new THREE.PointLight(0xffd59a, 8, 7, 2);
+    lobbyLight.position.set(0, 2.8, 5);
+    exterior.add(lobbyLight);
+
     const neighborhood = new THREE.Group();
     neighborhood.position.y = -4;
     scene.add(neighborhood);
@@ -580,8 +655,59 @@
     }
 
     addNeighborhoodBuilding(-9, 24, 6, 6, 6);
-    addNeighborhoodBuilding(9, 29, 6, 8, 6);
+    addNeighborhoodBuilding(9, 24, 6, 6, 6);
     addNeighborhoodBuilding(-9, 34, 6, 5, 5);
+    addNeighborhoodBuilding(9, 34, 6, 5, 5);
+
+    function addShopDoor(x, z, color) {
+      const shopDoor = new THREE.Group();
+      shopDoor.position.set(x, 0, z - 0.06);
+      const doorMaterial = new THREE.MeshStandardMaterial({ color, roughness: 0.55 });
+      shopDoor.add(box(1.1, 2.2, 0.08, doorMaterial, 0, 1.1, 0, 0.02));
+      shopDoor.add(sphere(0.045, metalMaterial, 0.38, 1.05, -0.06));
+      neighborhood.add(shopDoor);
+      return shopDoor;
+    }
+
+    const restaurantDoor = addShopDoor(-9, 21, 0x7b2f3a);
+    addShopDoor(9, 21, 0x304f6d);
+    addShopDoor(-9, 31.5, 0x2f6257);
+    addShopDoor(9, 31.5, 0x6b6338);
+    addLabel(neighborhood, 'LOKANTA', -9, 4.4, 20.9, Math.PI, 2.6, 0.65, '#7b2f3a');
+    addLabel(neighborhood, 'FIRIN', 9, 4.4, 20.9, Math.PI, 2.6, 0.65, '#304f6d');
+    addLabel(neighborhood, 'MANAV', -9, 3.9, 31.4, Math.PI, 2.6, 0.65, '#2f6257');
+    addLabel(neighborhood, 'MARKET', 9, 3.9, 31.4, Math.PI, 2.6, 0.65, '#6b6338');
+
+    const ingredientCatalog = {
+      domates: { name: 'Domates', price: 80 },
+      sebze: { name: 'Sebze', price: 60 },
+      un: { name: 'Un', price: 70 },
+      peynir: { name: 'Peynir', price: 120 },
+      balik: { name: 'Balık', price: 150 }
+    };
+
+    function createPerson(color) {
+      const person = new THREE.Group();
+      const clothesMaterial = new THREE.MeshStandardMaterial({ color, roughness: 0.82 });
+      const skinMaterial = new THREE.MeshStandardMaterial({ color: 0xd6a077, roughness: 0.72 });
+      person.add(cylinder(0.22, 0.28, 0.9, clothesMaterial, 0, 0.78, 0));
+      person.add(sphere(0.18, skinMaterial, 0, 1.38, 0));
+      person.add(box(0.12, 0.55, 0.14, darkWoodMaterial, -0.12, 0.28, 0));
+      person.add(box(0.12, 0.55, 0.14, darkWoodMaterial, 0.12, 0.28, 0));
+      return person;
+    }
+
+    const npcs = [
+      { name: 'Ayşe', role: 'Manav', position: [-6.5, 0, 30.5], color: 0x2f6257, ingredients: ['domates', 'sebze'], lines: ['Taze domates ve sebze istiyorum, bugün çok bereketli.', 'Lokanta için en taze ürünleri buradan alabilirsin.'] },
+      { name: 'Mehmet', role: 'Fırın', position: [6.5, 0, 20.5], color: 0x304f6d, ingredients: ['un'], lines: ['Fırından yeni çıkmış un var.', 'İyi bir hamur işi için kaliteli un şart.'] },
+      { name: 'Zeynep', role: 'Market', position: [6.5, 0, 30.5], color: 0x6b6338, ingredients: ['peynir', 'balik'], lines: ['Peynir ve balık tezgâhım hazır.', 'Misafirlerine özel bir menü yapmak istersen buradayım.'] }
+    ];
+    npcs.forEach((npc) => {
+      npc.group = createPerson(npc.color);
+      npc.group.position.set(...npc.position);
+      npc.lineIndex = 0;
+      neighborhood.add(npc.group);
+    });
 
     function addStreetlight(x, z) {
       neighborhood.add(cylinder(0.06, 0.08, 3.2, metalMaterial, x, 1.6, z));
@@ -613,6 +739,93 @@
     const lowerElevator = createElevator(new THREE.Vector3(-2.5, 0, 16), Math.PI);
     neighborhood.add(lowerElevator);
 
+    const restaurantInterior = new THREE.Group();
+    restaurantInterior.position.set(0, -8, 60);
+    scene.add(restaurantInterior);
+    restaurantInterior.add(box(10, 0.1, 8, floorMaterial, 0, -0.05, 0));
+    restaurantInterior.add(box(10, 0.1, 8, ceilingMaterial, 0, 3.25, 0));
+    restaurantInterior.add(box(0.1, 3.2, 8, wallMaterial, -5, 1.6, 0));
+    restaurantInterior.add(box(0.1, 3.2, 8, wallMaterial, 5, 1.6, 0));
+    restaurantInterior.add(box(10, 3.2, 0.1, wallMaterial, 0, 1.6, -4));
+    restaurantInterior.add(box(4.4, 3.2, 0.1, wallMaterial, -2.8, 1.6, 4));
+    restaurantInterior.add(box(4.4, 3.2, 0.1, wallMaterial, 2.8, 1.6, 4));
+    restaurantInterior.add(box(1.2, 1, 0.1, wallMaterial, 0, 2.7, 4));
+    restaurantInterior.add(box(4.2, 0.9, 0.8, woodMaterial, 0, 0.45, -2.5));
+    restaurantInterior.add(box(4.2, 0.08, 0.9, darkWoodMaterial, 0, 0.94, -2.5));
+    addLabel(restaurantInterior, 'LOKANTA', 0, 2.4, -3.94, 0, 2.4, 0.6, '#7b2f3a');
+
+    const restaurantExit = new THREE.Group();
+    restaurantExit.position.set(0, 0, 3.9);
+    restaurantExit.add(box(1.1, 2.2, 0.08, darkWoodMaterial, 0, 1.1, 0, 0.02));
+    restaurantExit.add(sphere(0.045, metalMaterial, 0.38, 1.05, -0.06));
+    restaurantInterior.add(restaurantExit);
+
+    const cashRegister = new THREE.Group();
+    cashRegister.position.set(-0.8, 0.98, -2.5);
+    cashRegister.add(box(0.45, 0.25, 0.35, blackMaterial, 0, 0.125, 0, 0.02));
+    cashRegister.add(box(0.3, 0.12, 0.02, windowMaterial, 0, 0.18, 0.19));
+    restaurantInterior.add(cashRegister);
+
+    const restaurantComputer = new THREE.Group();
+    restaurantComputer.position.set(0.8, 0.98, -2.5);
+    const restaurantScreenMaterial = new THREE.MeshStandardMaterial({ map: computerTexture, color: 0xffffff, emissive: 0x60a5fa, emissiveIntensity: 0.65, roughness: 0.25 });
+    restaurantComputer.add(box(0.24, 0.03, 0.16, blackMaterial, 0, 0.015, 0));
+    restaurantComputer.add(box(0.05, 0.18, 0.05, metalMaterial, 0, 0.1, 0));
+    restaurantComputer.add(box(0.55, 0.35, 0.05, blackMaterial, 0, 0.35, 0, 0.02));
+    const restaurantScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.47, 0.28), restaurantScreenMaterial);
+    restaurantScreen.position.set(0, 0.35, 0.03);
+    restaurantComputer.add(restaurantScreen);
+    restaurantComputer.add(box(0.42, 0.025, 0.15, blackMaterial, 0, 0.02, 0.28, 0.01));
+    restaurantInterior.add(restaurantComputer);
+
+    const restaurantTables = [];
+    [[-2.5, 0.5], [2.5, 0.5], [0, 1.8]].forEach(([x, z]) => {
+      const table = new THREE.Group();
+      table.position.set(x, 0, z);
+      table.add(box(1.2, 0.08, 0.8, woodMaterial, 0, 0.75, 0, 0.02));
+      table.add(box(0.08, 0.75, 0.08, darkWoodMaterial, -0.48, 0.375, -0.3));
+      table.add(box(0.08, 0.75, 0.08, darkWoodMaterial, 0.48, 0.375, -0.3));
+      table.add(box(0.08, 0.75, 0.08, darkWoodMaterial, -0.48, 0.375, 0.3));
+      table.add(box(0.08, 0.75, 0.08, darkWoodMaterial, 0.48, 0.375, 0.3));
+      table.visible = false;
+      restaurantInterior.add(table);
+      restaurantTables.push(table);
+    });
+
+    const restaurantChairs = [];
+    [[-3.3, 0.5], [-1.7, 0.5], [-2.5, -0.4], [-2.5, 1.4], [3.3, 0.5], [1.7, 0.5]].forEach(([x, z]) => {
+      const chair = new THREE.Group();
+      chair.position.set(x, 0, z);
+      chair.add(box(0.5, 0.07, 0.5, fabricMaterial, 0, 0.45, 0, 0.02));
+      chair.add(box(0.5, 0.55, 0.07, fabricMaterial, 0, 0.75, 0.22, 0.02));
+      chair.add(box(0.06, 0.45, 0.06, darkWoodMaterial, -0.2, 0.225, -0.2));
+      chair.add(box(0.06, 0.45, 0.06, darkWoodMaterial, 0.2, 0.225, -0.2));
+      chair.add(box(0.06, 0.45, 0.06, darkWoodMaterial, -0.2, 0.225, 0.2));
+      chair.add(box(0.06, 0.45, 0.06, darkWoodMaterial, 0.2, 0.225, 0.2));
+      chair.visible = false;
+      restaurantInterior.add(chair);
+      restaurantChairs.push(chair);
+    });
+
+    const stove = new THREE.Group();
+    stove.position.set(3.8, 0, -2.5);
+    stove.add(box(0.8, 0.9, 0.7, blackMaterial, 0, 0.45, 0, 0.02));
+    stove.add(cylinder(0.16, 0.16, 0.03, metalMaterial, -0.18, 0.92, 0));
+    stove.add(cylinder(0.16, 0.16, 0.03, metalMaterial, 0.18, 0.92, 0));
+    stove.visible = false;
+    restaurantInterior.add(stove);
+
+    const prepStation = new THREE.Group();
+    prepStation.position.set(-3.8, 0, -2.5);
+    prepStation.add(box(0.9, 0.9, 0.7, woodMaterial, 0, 0.45, 0, 0.02));
+    prepStation.add(box(0.5, 0.04, 0.35, metalMaterial, 0, 0.92, 0));
+    prepStation.visible = false;
+    restaurantInterior.add(prepStation);
+
+    const restaurantLight = new THREE.PointLight(0xffd59a, 14, 10, 2);
+    restaurantLight.position.set(0, 2.8, 0);
+    restaurantInterior.add(restaurantLight);
+
     let lampOn = true;
     let ceilingOn = true;
     let radioOn = false;
@@ -622,6 +835,29 @@
     let doorUnlocked = false;
     let currentArea = 'room';
     let transitioning = false;
+    let day = 1;
+    let budget = 6000;
+    let cookingXP = 0;
+    let shopOpen = false;
+    let adActive = false;
+    let purchasedTables = 0;
+    let purchasedChairs = 0;
+    let purchasedEquipment = 0;
+    let uiOpen = false;
+    let mapExpanded = false;
+    let customerTimer = 6;
+    let cookingSession = null;
+    const inventory = { domates: 0, sebze: 0, un: 0, peynir: 0, balik: 0 };
+    const recipes = [
+      { id: 'corba', name: 'Domates Çorbası', price: 180, level: 1, ingredients: { domates: 2 } },
+      { id: 'tost', name: 'Peynirli Tost', price: 200, level: 1, ingredients: { un: 1, peynir: 1 } },
+      { id: 'sote', name: 'Sebze Sote', price: 190, level: 1, ingredients: { sebze: 2 } },
+      { id: 'manti', name: 'Mantı', price: 280, level: 2, ingredients: { un: 2, peynir: 1 } },
+      { id: 'balik', name: 'Balık Izgara', price: 320, level: 3, ingredients: { balik: 1, sebze: 1 } }
+    ];
+    const cookedDishes = {};
+    recipes.forEach((recipe) => { cookedDishes[recipe.id] = 0; });
+    const customers = [];
     let sitting = false;
     let carried = null;
     let locked = false;
@@ -653,13 +889,17 @@
     ];
     const neighborhoodObstacles = [
       { minX: -12, maxX: -6, minZ: 21, maxZ: 27 },
-      { minX: 6, maxX: 12, minZ: 26, maxZ: 32 },
+      { minX: 6, maxX: 12, minZ: 21, maxZ: 27 },
       { minX: -12, maxX: -6, minZ: 31.5, maxZ: 36.5 },
+      { minX: 6, maxX: 12, minZ: 31.5, maxZ: 36.5 },
       { minX: -3.75, maxX: -3.55, minZ: 14.8, maxZ: 17.2 },
       { minX: -1.45, maxX: -1.25, minZ: 14.8, maxZ: 17.2 },
       { minX: -3.75, maxX: -1.25, minZ: 14.7, maxZ: 14.95 },
       { minX: 3.3, maxX: 4.7, minZ: 22.3, maxZ: 23.7 },
       { minX: -4.7, maxX: -3.3, minZ: 30.3, maxZ: 31.7 }
+    ];
+    const restaurantObstacles = [
+      { minX: -2.1, maxX: 2.1, minZ: 57.05, maxZ: 57.95 }
     ];
 
     function showToast(message) {
@@ -667,6 +907,212 @@
       toastElement.classList.add('visible');
       window.clearTimeout(toastTimer);
       toastTimer = window.setTimeout(() => toastElement.classList.remove('visible'), 2200);
+    }
+
+    function updateStatus() {
+      statusElement.textContent = `Gün ${day} · Bütçe ₺${budget.toLocaleString('tr-TR')}${shopOpen ? ' · Lokanta açık' : ''}${adActive ? ' · Reklam aktif' : ''}`;
+    }
+
+    function getCookingLevel() {
+      return 1 + Math.floor(cookingXP / 3);
+    }
+
+    function openMenu(title, text, buttons, extraHtml = '') {
+      uiOpen = true;
+      menuTitle.textContent = title;
+      menuText.textContent = text;
+      menuExtra.innerHTML = extraHtml;
+      menuButtons.replaceChildren();
+      buttons.forEach((button) => {
+        const element = document.createElement('button');
+        element.type = 'button';
+        element.textContent = button.label;
+        element.disabled = Boolean(button.disabled);
+        element.addEventListener('click', button.action);
+        menuButtons.appendChild(element);
+      });
+      menuElement.classList.remove('hidden');
+      if (document.pointerLockElement) document.exitPointerLock();
+    }
+
+    function closeMenu() {
+      uiOpen = false;
+      cookingSession = null;
+      menuElement.classList.add('hidden');
+      menuExtra.innerHTML = '';
+      if (!locked) renderer.domElement.requestPointerLock();
+    }
+
+    function openDialogue(npc) {
+      const buttons = npc.ingredients.map((id) => {
+        const item = ingredientCatalog[id];
+        return {
+          label: `${item.name} al · ₺${item.price}`,
+          disabled: budget < item.price,
+          action: () => buyIngredient(npc, id)
+        };
+      });
+      buttons.push({ label: 'Devam et', action: () => {
+        npc.lineIndex = (npc.lineIndex + 1) % npc.lines.length;
+        openDialogue(npc);
+      } });
+      buttons.push({ label: 'Kapat', action: closeMenu });
+      const text = `${npc.lines[npc.lineIndex % npc.lines.length]}\nBütçe: ₺${budget.toLocaleString('tr-TR')}`;
+      openMenu(`${npc.name} · ${npc.role}`, text, buttons);
+    }
+
+    function buyIngredient(npc, id) {
+      const item = ingredientCatalog[id];
+      if (budget < item.price) {
+        showToast('Bütçe yetersiz.');
+        return;
+      }
+      budget -= item.price;
+      inventory[id] += 1;
+      updateStatus();
+      showToast(`${item.name} alındı.`);
+      openDialogue(npc);
+    }
+
+    function buyRestaurantItem(type) {
+      if (type === 'table' && purchasedTables < 3 && budget >= 300) {
+        budget -= 300;
+        purchasedTables += 1;
+        restaurantTables[purchasedTables - 1].visible = true;
+        showToast('Yeni masa eklendi.');
+      } else if (type === 'chair' && purchasedChairs < 6 && budget >= 150) {
+        budget -= 150;
+        purchasedChairs += 1;
+        restaurantChairs[purchasedChairs - 1].visible = true;
+        showToast('Yeni sandalye eklendi.');
+      } else if (type === 'equipment' && purchasedEquipment < 2 && budget >= 800) {
+        budget -= 800;
+        purchasedEquipment += 1;
+        stove.visible = purchasedEquipment >= 1;
+        prepStation.visible = purchasedEquipment >= 2;
+        showToast('Yeni araç gereç eklendi.');
+      }
+      updateStatus();
+      openShopMenu();
+    }
+
+    function openShopMenu() {
+      const buttons = [
+        { label: `Masa al · ₺300 (${purchasedTables}/3)`, disabled: purchasedTables >= 3 || budget < 300, action: () => buyRestaurantItem('table') },
+        { label: `Sandalye al · ₺150 (${purchasedChairs}/6)`, disabled: purchasedChairs >= 6 || budget < 150, action: () => buyRestaurantItem('chair') },
+        { label: `Araç gereç al · ₺800 (${purchasedEquipment}/2)`, disabled: purchasedEquipment >= 2 || budget < 800, action: () => buyRestaurantItem('equipment') },
+        { label: shopOpen ? 'Lokantayı kapat' : 'Lokantayı aç', action: () => {
+          shopOpen = !shopOpen;
+          customerTimer = 3;
+          updateStatus();
+          openShopMenu();
+        } },
+        { label: `Reklam ver · ₺500${adActive ? ' (aktif)' : ''}`, disabled: adActive || budget < 500, action: () => {
+          budget -= 500;
+          adActive = true;
+          updateStatus();
+          showToast('Reklam verildi. Müşteri yoğunluğu arttı.');
+          openShopMenu();
+        } },
+        { label: `Günü bitir · Gün ${day + 1}`, action: () => {
+          day += 1;
+          adActive = false;
+          updateStatus();
+          showToast(`Gün ${day} başladı.`);
+          openShopMenu();
+        } },
+        { label: 'Kapat', action: closeMenu }
+      ];
+      const readyDishes = recipes.filter((recipe) => cookedDishes[recipe.id] > 0).map((recipe) => `${recipe.name} ×${cookedDishes[recipe.id]}`).join(', ') || 'yok';
+      const text = `Gün ${day} · Bütçe ₺${budget.toLocaleString('tr-TR')} · Masa ${purchasedTables}/3 · Sandalye ${purchasedChairs}/6 · Araç ${purchasedEquipment}/2\nHazır yemek: ${readyDishes}\nMalzemeler bilgisayardan satılmaz. Ayşe, Mehmet ve Zeynep’ten mahalleliden alabilirsiniz.`;
+      openMenu('Lokanta Bilgisayarı', text, buttons);
+    }
+
+    function enterRestaurant() {
+      if (transitioning) return;
+      transitioning = true;
+      setHovered(null);
+      fadeElement.classList.add('active');
+      showToast('Lokantaya giriliyor...');
+      window.setTimeout(() => {
+        currentArea = 'restaurant';
+        playerPosition.set(0, -8, 62.8);
+        yaw = 0;
+        pitch = -0.04;
+        fadeElement.classList.remove('active');
+        transitioning = false;
+        showToast('Lokanta içi. Kasa bilgisayarından yönetim yapabilirsiniz.');
+      }, 650);
+    }
+
+    function exitRestaurant() {
+      if (transitioning) return;
+      transitioning = true;
+      setHovered(null);
+      fadeElement.classList.add('active');
+      showToast('Mahalleye çıkılıyor...');
+      window.setTimeout(() => {
+        currentArea = 'neighborhood';
+        playerPosition.set(-9, -4, 19.5);
+        yaw = Math.PI;
+        pitch = -0.04;
+        fadeElement.classList.remove('active');
+        transitioning = false;
+        showToast('Mahallede. Dükkanları ve mahallelileri keşfedebilirsiniz.');
+      }, 650);
+    }
+
+    const mapShops = [
+      { name: 'Lokanta', x: -9, z: 24, width: 6, depth: 6, color: '#7b2f3a' },
+      { name: 'Fırın', x: 9, z: 24, width: 6, depth: 6, color: '#304f6d' },
+      { name: 'Manav', x: -9, z: 34, width: 6, depth: 5, color: '#2f6257' },
+      { name: 'Market', x: 9, z: 34, width: 6, depth: 5, color: '#6b6338' }
+    ];
+
+    function drawMap() {
+      const width = mapCanvas.width;
+      const height = mapCanvas.height;
+      const toMap = (x, z) => ({ x: (x + 14) / 28 * width, y: (z - 14) / 24 * height });
+      mapContext.fillStyle = '#111827';
+      mapContext.fillRect(0, 0, width, height);
+      const roadStart = toMap(-3, 14);
+      const roadEnd = toMap(3, 38);
+      mapContext.fillStyle = '#374151';
+      mapContext.fillRect(roadStart.x, roadStart.y, roadEnd.x - roadStart.x, roadEnd.y - roadStart.y);
+      mapShops.forEach((shop) => {
+        const start = toMap(shop.x - shop.width / 2, shop.z - shop.depth / 2);
+        const shopWidth = shop.width / 28 * width;
+        const shopHeight = shop.depth / 24 * height;
+        mapContext.fillStyle = shop.color;
+        mapContext.fillRect(start.x, start.y, shopWidth, shopHeight);
+        mapContext.fillStyle = '#f8fafc';
+        mapContext.font = 'bold 14px sans-serif';
+        mapContext.textAlign = 'center';
+        mapContext.fillText(shop.name, start.x + shopWidth / 2, start.y + shopHeight / 2 + 5);
+      });
+      if (currentArea === 'neighborhood') {
+        const player = toMap(playerPosition.x, playerPosition.z);
+        mapContext.fillStyle = '#ffd166';
+        mapContext.beginPath();
+        mapContext.arc(player.x, player.y, 7, 0, Math.PI * 2);
+        mapContext.fill();
+      }
+    }
+
+    function updateMap() {
+      const visible = currentArea === 'neighborhood';
+      mapPanel.classList.toggle('visible', visible);
+      mapPanel.classList.toggle('expanded', mapExpanded);
+      if (visible) drawMap();
+    }
+
+    function isObjectVisible(object) {
+      let current = object;
+      while (current) {
+        if (!current.visible) return false;
+        current = current.parent;
+      }
+      return true;
     }
 
     function registerInteractive(root, data, area = 'room') {
@@ -754,6 +1200,168 @@
       showToast('Nesne bırakıldı.');
     }
 
+    function hasIngredients(recipe) {
+      return Object.entries(recipe.ingredients).every(([id, count]) => inventory[id] >= count);
+    }
+
+    function openCookingMenu() {
+      if (purchasedEquipment < 1) {
+        openMenu('Pişirme İstasyonu', 'Önce lokanta bilgisayarından araç gereç almalısınız.', [{ label: 'Kapat', action: closeMenu }]);
+        return;
+      }
+      const level = getCookingLevel();
+      const buttons = recipes.map((recipe) => {
+        const locked = recipe.level > level;
+        const missing = !hasIngredients(recipe);
+        return {
+          label: `${recipe.name}${locked ? ` · Seviye ${recipe.level}` : ''} · ₺${recipe.price}${missing && !locked ? ' · malzeme eksik' : ''}`,
+          disabled: locked || missing,
+          action: () => startCooking(recipe)
+        };
+      });
+      buttons.push({ label: 'Kapat', action: closeMenu });
+      const stock = Object.entries(inventory).map(([id, count]) => `${ingredientCatalog[id].name} ${count}`).join(' · ');
+      openMenu(`Pişirme · Seviye ${level}`, `Tarif seç. Malzemeleri bilgisayardan değil, mahalleliden almalısınız.\nEnvanter: ${stock}`, buttons);
+    }
+
+    function startCooking(recipe) {
+      cookingSession = { recipe, stage: 0, index: 0, clicks: 0, deadline: 0, timingStart: 0, sequence: ['Yıka', 'Doğra', 'Hazırla'] };
+      renderCookingStage();
+    }
+
+    function renderCookingStage() {
+      if (!cookingSession) return;
+      const recipe = cookingSession.recipe;
+      if (cookingSession.stage === 0) {
+        const buttons = ['Hazırla', 'Yıka', 'Doğra'].map((label) => ({ label, action: () => cookingSequenceClick(label) }));
+        buttons.push({ label: 'Vazgeç', action: closeMenu });
+        openMenu(`Pişirme · ${recipe.name}`, `1/3 Malzemeleri sırayla hazırla: ${cookingSession.sequence.join(' → ')}`, buttons);
+      } else if (cookingSession.stage === 1) {
+        const extra = '<div class="timing-bar"><div class="timing-zone"></div><div class="timing-marker" id="timingMarker"></div></div>';
+        openMenu(`Pişirme · ${recipe.name}`, '2/3 İşaret yeşil alandayken “Pişir”e tıkla.', [
+          { label: 'Pişir', action: cookingTimingCheck },
+          { label: 'Vazgeç', action: closeMenu }
+        ], extra);
+      } else {
+        openMenu(`Pişirme · ${recipe.name}`, `3/3 Servis butonuna 5 kez tıkla (${cookingSession.clicks}/5).`, [
+          { label: `Servis et (${cookingSession.clicks}/5)`, action: cookingServeClick },
+          { label: 'Vazgeç', action: closeMenu }
+        ]);
+      }
+    }
+
+    function cookingSequenceClick(label) {
+      if (!cookingSession || cookingSession.stage !== 0) return;
+      if (label === cookingSession.sequence[cookingSession.index]) {
+        cookingSession.index += 1;
+        if (cookingSession.index >= cookingSession.sequence.length) {
+          cookingSession.stage = 1;
+          cookingSession.timingStart = performance.now();
+        }
+      } else {
+        cookingSession.index = 0;
+        showToast('Sıra bozuldu, baştan hazırla.');
+      }
+      renderCookingStage();
+    }
+
+    function cookingTimingCheck() {
+      if (!cookingSession || cookingSession.stage !== 1) return;
+      const position = (Math.sin((performance.now() - cookingSession.timingStart) / 450) + 1) / 2;
+      if (position >= 0.35 && position <= 0.65) {
+        cookingSession.stage = 2;
+        cookingSession.clicks = 0;
+        cookingSession.deadline = performance.now() + 5000;
+      } else {
+        cookingSession.timingStart = performance.now();
+        showToast('Zamanlama tutmadı, tekrar dene.');
+      }
+      renderCookingStage();
+    }
+
+    function cookingServeClick() {
+      if (!cookingSession || cookingSession.stage !== 2) return;
+      cookingSession.clicks += 1;
+      if (cookingSession.clicks >= 5) {
+        completeCooking();
+      } else {
+        renderCookingStage();
+      }
+    }
+
+    function completeCooking() {
+      if (!cookingSession) return;
+      const recipe = cookingSession.recipe;
+      if (!hasIngredients(recipe)) {
+        showToast('Malzeme eksik olduğu için yemek tamamlanamadı.');
+        closeMenu();
+        return;
+      }
+      const previousLevel = getCookingLevel();
+      Object.entries(recipe.ingredients).forEach(([id, count]) => { inventory[id] -= count; });
+      cookedDishes[recipe.id] += 1;
+      cookingXP += 1;
+      const newLevel = getCookingLevel();
+      const unlocked = newLevel > previousLevel ? recipes.filter((item) => item.level === newLevel) : [];
+      closeMenu();
+      updateStatus();
+      showToast(`${recipe.name} hazırlandı.${unlocked.length ? ` Yeni tarif: ${unlocked.map((item) => item.name).join(', ')}` : ''}`);
+    }
+
+    function createCustomer() {
+      if (customers.length >= 6) return;
+      const availableRecipes = recipes.filter((recipe) => recipe.level <= getCookingLevel());
+      const recipe = availableRecipes[Math.floor(Math.random() * availableRecipes.length)];
+      const group = createPerson([0x7f3f3f, 0x304f6d, 0x6b6338, 0x4d3b63][customers.length % 4]);
+      group.position.set(0, 0, 3.2);
+      restaurantInterior.add(group);
+      customers.push({ group, recipe, timer: 6, target: new THREE.Vector3((Math.random() - 0.5) * 4, 0, 0.5) });
+      showToast(`Müşteri geldi: ${recipe.name} istiyor.`);
+    }
+
+    function updateCustomers(delta) {
+      if (!shopOpen || currentArea !== 'restaurant' || uiOpen) return;
+      customerTimer -= delta;
+      if (customerTimer <= 0) {
+        createCustomer();
+        customerTimer = Math.max(3, 10 / (1 + (adActive ? 0.8 : 0) + (getCookingLevel() - 1) * 0.15));
+      }
+      for (let index = customers.length - 1; index >= 0; index -= 1) {
+        const customer = customers[index];
+        customer.timer -= delta;
+        customer.group.position.lerp(customer.target, Math.min(1, delta * 2));
+        if (customer.timer <= 0 && cookedDishes[customer.recipe.id] > 0) {
+          cookedDishes[customer.recipe.id] -= 1;
+          budget += customer.recipe.price;
+          updateStatus();
+          showToast(`Müşteri ${customer.recipe.name} aldı · +₺${customer.recipe.price}`);
+          restaurantInterior.remove(customer.group);
+          customers.splice(index, 1);
+        } else if (customer.timer <= -4) {
+          showToast('Müşteri yemek olmadığı için ayrıldı.');
+          restaurantInterior.remove(customer.group);
+          customers.splice(index, 1);
+        }
+      }
+    }
+
+    function updateCookingMinigame() {
+      if (!uiOpen || !cookingSession) return;
+      if (cookingSession.stage === 1) {
+        const marker = document.getElementById('timingMarker');
+        if (marker) {
+          const position = (Math.sin((performance.now() - cookingSession.timingStart) / 450) + 1) / 2;
+          marker.style.left = `${position * 100}%`;
+        }
+      }
+      if (cookingSession.stage === 2 && performance.now() > cookingSession.deadline) {
+        cookingSession.clicks = 0;
+        cookingSession.deadline = performance.now() + 5000;
+        showToast('Servis süresi doldu, tekrar dene.');
+        renderCookingStage();
+      }
+    }
+
     function rideElevator(direction) {
       if (transitioning) return;
       const goingDown = currentArea === 'outside' && direction === 'down';
@@ -826,6 +1434,13 @@
       doorOpen = true;
       showToast('Anahtar döndü. Kapı açıldı; dışarı çıkabilirsiniz.');
     } });
+    registerInteractive(restaurantDoor, { label: () => 'Lokantaya gir', action: enterRestaurant }, 'neighborhood');
+    registerInteractive(cashRegister, { label: () => 'Kasayı kontrol et', action: () => showToast(`Gün ${day} · Bütçe ₺${budget.toLocaleString('tr-TR')}`) }, 'restaurant');
+    registerInteractive(restaurantComputer, { label: () => 'Lokanta bilgisayarını aç', action: openShopMenu }, 'restaurant');
+    registerInteractive(stove, { label: () => 'Yemek yap', action: openCookingMenu }, 'restaurant');
+    registerInteractive(prepStation, { label: () => 'Hazırlık yap', action: openCookingMenu }, 'restaurant');
+    registerInteractive(restaurantExit, { label: () => 'Mahalleye çık', action: exitRestaurant }, 'restaurant');
+    npcs.forEach((npc) => registerInteractive(npc.group, { label: () => `${npc.name} ile konuş`, action: () => openDialogue(npc) }, 'neighborhood'));
     registerInteractive(upperElevator, { label: () => 'Asansör ile aşağı in', action: () => rideElevator('down') }, 'outside');
     registerInteractive(lowerElevator, { label: () => 'Asansör ile yukarı çık', action: () => rideElevator('up') }, 'neighborhood');
     mug.userData.floorY = 0.02;
@@ -854,6 +1469,10 @@
         if (x < -14.4 || x > 14.4 || z < 14.4 || z > 37.6) return true;
         return neighborhoodObstacles.some((obstacle) => x > obstacle.minX && x < obstacle.maxX && z > obstacle.minZ && z < obstacle.maxZ);
       }
+      if (currentArea === 'restaurant') {
+        if (x < -4.6 || x > 4.6 || z < 56.4 || z > 63.6) return true;
+        return restaurantObstacles.some((obstacle) => x > obstacle.minX && x < obstacle.maxX && z > obstacle.minZ && z < obstacle.maxZ);
+      }
       return true;
     }
 
@@ -874,7 +1493,7 @@
         camera.rotation.set(pitch, yaw, 0);
         return;
       }
-      if (!sitting && locked) {
+      if (!sitting && locked && !uiOpen) {
         const forwardAmount = (keysDown.KeyW || keysDown.ArrowUp ? 1 : 0) - (keysDown.KeyS || keysDown.ArrowDown ? 1 : 0);
         const rightAmount = (keysDown.KeyD || keysDown.ArrowRight ? 1 : 0) - (keysDown.KeyA || keysDown.ArrowLeft ? 1 : 0);
         const moving = forwardAmount !== 0 || rightAmount !== 0;
@@ -900,7 +1519,7 @@
     }
 
     function updateInteraction() {
-      if (!locked || transitioning) {
+      if (!locked || transitioning || uiOpen) {
         setHovered(null);
         promptElement.classList.remove('visible');
         return;
@@ -908,7 +1527,7 @@
       scene.updateMatrixWorld();
       raycaster.setFromCamera(screenCenter, camera);
       const hits = raycaster.intersectObjects(interactiveMeshes, false);
-      const hit = hits.find((item) => item.object.userData.area === currentArea && item.object.userData.interactionRoot !== carried);
+      const hit = hits.find((item) => item.object.userData.area === currentArea && item.object.userData.interactionRoot !== carried && isObjectVisible(item.object));
       const root = hit ? hit.object.userData.interactionRoot : null;
       setHovered(root);
       if (hoverBox) hoverBox.update();
@@ -931,7 +1550,7 @@
     startButton.addEventListener('click', () => renderer.domElement.requestPointerLock());
     document.addEventListener('pointerlockchange', () => {
       locked = document.pointerLockElement === renderer.domElement;
-      overlay.classList.toggle('hidden', locked);
+      overlay.classList.toggle('hidden', locked || uiOpen);
       if (!locked) {
         Object.keys(keysDown).forEach((key) => { keysDown[key] = false; });
         setHovered(null);
@@ -944,6 +1563,16 @@
       pitch = THREE.MathUtils.clamp(pitch, -1.45, 1.45);
     });
     document.addEventListener('keydown', (event) => {
+      if (event.code === 'Escape' && uiOpen) {
+        closeMenu();
+        return;
+      }
+      if (uiOpen) return;
+      if (event.code === 'KeyM' && currentArea === 'neighborhood' && !event.repeat) {
+        mapExpanded = !mapExpanded;
+        updateMap();
+        return;
+      }
       keysDown[event.code] = true;
       if (event.code === 'KeyE' && locked && !event.repeat && !transitioning) {
         const keyOpensDoor = carried === keys && hoveredRoot === door && !doorOpen;
@@ -972,11 +1601,15 @@
       const elapsed = clock.elapsedTime;
       updateMovement(delta);
       updateInteraction();
+      updateCustomers(delta);
+      updateCookingMinigame();
+      updateMap();
       coverPivot.rotation.x = THREE.MathUtils.lerp(coverPivot.rotation.x, bookOpen ? 1.65 : 0, 1 - Math.exp(-8 * delta));
       doorPanel.rotation.y = THREE.MathUtils.lerp(doorPanel.rotation.y, doorOpen ? -Math.PI / 2 : 0, 1 - Math.exp(-8 * delta));
       if (lampOn) lampLight.intensity = 12 + Math.sin(elapsed * 3.2) * 0.25;
       renderer.render(scene, camera);
     }
+    updateStatus();
     animate();
   </script>
 </body>

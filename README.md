@@ -1,6 +1,6 @@
 # first-person-room-game
 
-Tarayıcıda çalışan, birinci şahıs bakış açısına sahip 3D oyun prototipi. Oda, dış koridor, asansör ve alt kattaki mahalle alanını içerir. PBR malzemeler, yumuşak gölgeler ve Procedural görseller kullanılır.
+Tarayıcıda çalışan, birinci şahıs bakış açısına sahip 3D oyun prototipi. Apartman dairesi, dış koridor, asansör, dört dükkanlı mahalle ve yönetilebilir bir lokanta içerir.
 
 ## Çalıştırma
 
@@ -19,17 +19,18 @@ Ardından `http://localhost:8000` adresini açın.
 - `WASD` veya ok tuşları: hareket
 - Fare: bakış
 - `Shift`: hızlı yürüyüş
-- `E`: etkileşim, alma/bırakma, oturma/kalkma
-- `Esc`: fare kilidini bırak
+- `E`: etkileşim, alma/bırakma, oturma/kalkma, diyalog
+- `M`: mahallede haritayı büyüt/küçült
+- `Esc`: fare kilidini bırak veya açık menüyü kapat
 
-## Etkileşimler
+## Oyun sistemi
 
-- Sandalyeye oturup kalkma
-- Masa lambasını, tavan ışığını ve masa bilgisayarını açma/kapatma
-- Kitabı açma/kapatma
-- Kahve, anahtar ve kumandayı alma/bırakma
-- Radyoyu açma/kapatma
-- Masadaki anahtarı alıp kapıya giderek `E` ile kapıyı açma
-- Kapı açıkken dış koridora yürüyerek çıkma
-- Dış koridordaki asansörle aşağı inme
-- Alt kattaki mahallede dolaşma ve asansörle yukarı çıkma
+- Sağ üstte gün numarası ve bütçe gösterilir; başlangıç bütçesi ₺6.000’dir.
+- İlk üç tarif önerilir; pişirme XP’si arttıkça yeni tarifler açılır.
+- Mahallede Ayşe, Mehmet ve Zeynep ile diyalog kurabilir; malzemeleri onlardan alabilirsiniz.
+- Mahalleye inince sol üstte harita görünür; `M` ile dükkan konumlarını büyüterek inceleyebilirsiniz.
+- Lokantaya girince başlangıçta yalnızca kasa ve kasadaki bilgisayar bulunur.
+- Bilgisayardan masa, sandalye, araç gereç, reklam ve gün atlama işlemleri yapılır.
+- Malzemeler bilgisayardan satılmaz; mahalleliden alınır.
+- Pişirme üç minigame aşaması içerir: hazırlık sırası, zamanlama ve servis.
+- Lokantayı açınca müşteriler gelir; hazır yemekleri satın alır. Reklam müşteri yoğunluğunu artırır.
